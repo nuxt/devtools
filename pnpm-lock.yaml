@@ -428,6 +428,9 @@ catalogs:
       specifier: ^1.9.0
       version: 1.9.0
   prod:
+    '@iconify/utils':
+      specifier: ^3.1.7
+      version: 3.1.7
     consola:
       specifier: ^3.4.2
       version: 3.4.2
@@ -672,6 +675,12 @@ importers:
       '@devframes/plugin-og':
         specifier: ^1.4.0
         version: 1.4.0(@devframes/agentic@1.4.0)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0)(srvx@1.0.8)(vite@8.3.8)
+      '@iconify-json/carbon':
+        specifier: catalog:icons
+        version: 1.2.30
+      '@iconify/utils':
+        specifier: catalog:prod
+        version: 3.1.7
       '@nuxt/devtools-assets':
         specifier: workspace:*
         version: link:../devtools-assets
@@ -751,9 +760,6 @@ importers:
       '@iconify-json/bxl':
         specifier: catalog:icons
         version: 1.2.4
-      '@iconify-json/carbon':
-        specifier: catalog:icons
-        version: 1.2.30
       '@iconify-json/logos':
         specifier: catalog:icons
         version: 1.2.21
