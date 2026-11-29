@@ -27,7 +27,7 @@
     "test:e2e:ecosystem": "playwright test --config playgrounds-ecosystem/tests/playwright.config.ts",
     "docs:screenshots": "playwright test --config tests/docs-screenshots/playwright.config.ts",
     "typecheck": "vue-tsc --noEmit",
-    "postinstall": "simple-git-hooks && skills experimental_sync -y -r",
+    "postinstall": "simple-git-hooks && skills experimental_sync -y -r --no-frozen-lockfile",
     "dev:prepare": "pnpm -C packages/devtools-onboard run dev:prepare && pnpm -r --filter=\"./packages/*\" --filter=\"!@nuxt/devtools-onboard\" run dev:prepare"
   },
   "devDependencies": {
