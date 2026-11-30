@@ -163,6 +163,12 @@ const parsedHeader = computed(() => {
 const skippedInput = computed(() => activeTab.value === 'headers'
   ? isSkippedHeader
   : undefined)
+function countDefaultInputs(tab: string) {
+  const inputs: ServerRouteInput[] = (inputDefaults.value as any)[tab] || []
+  return tab === 'headers'
+    ? inputs.filter(i => !isSkippedHeader(i)).length
+    : inputs.length
+}
 const parsedBody = computed(() => {
   return hasBody.value
     ? selectedTabInput.value === 'json'
@@ -478,7 +484,7 @@ const copy = useCopy()
           {{ tab.name }}
           {{ tab?.length ? `(${tab.length})` : '' }}
           <span>
-            {{ inputDefaults[tab.slug]?.length ? `(${inputDefaults[tab.slug]!.length})` : '' }}
+            {{ countDefaultInputs(tab.slug) ? `(${countDefaultInputs(tab.slug)})` : '' }}
           </span>
         </div>
       </NButton>
