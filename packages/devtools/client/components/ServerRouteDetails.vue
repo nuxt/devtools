@@ -148,10 +148,18 @@ const parsedQuery = computed(() => {
   }
 })
 const parsedHeader = computed(() => {
-  return {
+  const headers: Record<string, any> = {
     ...parseInputs(inputDefaults.value.headers),
     ...parseInputs(routeInputs.headers),
   }
+  // Requests without a body have no payload to describe
+  if (!hasBody.value) {
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'content-type')
+        delete headers[key]
+    }
+  }
+  return headers
 })
 const parsedBody = computed(() => {
   return hasBody.value
