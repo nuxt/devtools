@@ -2062,8 +2062,8 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
-  '@nuxt/cli-nightly@4.1.0-2611281345-d545d99':
-    resolution: {integrity: sha512-Io6Psq1rNjZyANPBEBFXzQcAKPryXNWR5Z/fFU4k7duuTJ53yOelY+pD8+qbjBfm27+zuBFV/ZrYCMqUbv9bVg==}
+  '@nuxt/cli-nightly@4.1.1-2611292259-9fed859':
+    resolution: {integrity: sha512-uYBCf2VfNlOMrg+Ycx7e0NOmFZ9AfVGMGdjZ7VtyBcWmuOOrx5mPecbBEYKY/0UsBE870GdLTfov1s2nux6gTQ==}
     engines: {node: ^22.21.0 || ^24.11.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
@@ -5846,8 +5846,8 @@ packages:
   markdown-it-link-attributes@4.0.1:
     resolution: {integrity: sha512-pg5OK0jPLg62H4k7M9mRJLT61gUp9nvG0XveKYHMOOluASo9OEF13WlXrpAp2aj35LbedAy3QOCgQCw0tkLKAQ==}
 
-  markdown-it@14.3.2:
-    resolution: {integrity: sha512-sHHjZ5fJKlgrG4qns2YwVcdNep35h5fERrfkD2YNsb9UFk0UIHarbiTaHKVMlPuWAoiilyK8Fv/jAm11slsY7Q==}
+  markdown-it@14.3.3:
+    resolution: {integrity: sha512-L//tDAkjTjJCU6pBUSBTgs3Kg4InVaZuUZog/b6V12UKhcDQ7S78877ibbCanRExwPuYP1CZD7Gd2dxSy1GXRg==}
     hasBin: true
 
   markdown-table@3.0.4:
@@ -9087,14 +9087,14 @@ snapshots:
   '@mdit-vue/plugin-component@3.0.2':
     dependencies:
       '@types/markdown-it': 14.2.0
-      markdown-it: 14.3.2
+      markdown-it: 14.3.3
 
   '@mdit-vue/plugin-frontmatter@3.0.2':
     dependencies:
       '@mdit-vue/types': 3.0.2
       '@types/markdown-it': 14.2.0
       gray-matter: 4.0.3
-      markdown-it: 14.3.2
+      markdown-it: 14.3.3
 
   '@mdit-vue/types@3.0.2': {}
 
@@ -9150,7 +9150,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
-  '@nuxt/cli-nightly@4.1.0-2611281345-d545d99(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@0.11.22))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@0.11.22)(vite@8.3.8)':
+  '@nuxt/cli-nightly@4.1.1-2611292259-9fed859(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@0.11.22))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@0.11.22)(vite@8.3.8)':
     dependencies:
       '@clack/prompts': 1.9.0
       args-tokenizer: 0.3.0
@@ -9186,7 +9186,7 @@ snapshots:
       - srvx
       - vite
 
-  '@nuxt/cli-nightly@4.1.0-2611281345-d545d99(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@1.0.8))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@1.0.8)(vite@8.3.8)':
+  '@nuxt/cli-nightly@4.1.1-2611292259-9fed859(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@1.0.8))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@1.0.8)(vite@8.3.8)':
     dependencies:
       '@clack/prompts': 1.9.0
       args-tokenizer: 0.3.0
@@ -13901,7 +13901,7 @@ snapshots:
 
   markdown-it-link-attributes@4.0.1: {}
 
-  markdown-it@14.3.2:
+  markdown-it@14.3.3:
     dependencies:
       argparse: 2.0.1
       entities: 4.5.0
@@ -14744,7 +14744,7 @@ snapshots:
     dependencies:
       '@dxup/nuxt': 0.5.10(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(confbox@0.2.4)(crossws@0.4.17(srvx@0.11.22))(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.2.19)(rollup@4.68.9)(srvx@0.11.22)(vite@8.3.8)(webpack@5.111.1(cssnano@7.1.9(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.33)(svgo@4.1.0))
       '@jridgewell/trace-mapping': 0.3.31
-      '@nuxt/cli': '@nuxt/cli-nightly@4.1.0-2611281345-d545d99(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@0.11.22))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@0.11.22)(vite@8.3.8)'
+      '@nuxt/cli': '@nuxt/cli-nightly@4.1.1-2611292259-9fed859(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@0.11.22))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@0.11.22)(vite@8.3.8)'
       '@nuxt/devtools-onboard': link:packages/devtools-onboard
       '@nuxt/kit': '@nuxt/kit-nightly@5.0.0-2611010234-c709ec8(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.2.19)(unplugin@3.7.0(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@0.11.22))(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.9)(srvx@0.11.22)(vite@8.3.8)(webpack@5.111.1(cssnano@7.1.9(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.33)(svgo@4.1.0)))'
       '@nuxt/nitro-server': '@nuxt/nitro-server-nightly@5.0.0-2611010234-c709ec8(99d4e4648c55eb59821924b8259b6388)'
@@ -14868,7 +14868,7 @@ snapshots:
     dependencies:
       '@dxup/nuxt': 0.5.10(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(confbox@0.2.4)(crossws@0.4.17(srvx@1.0.8))(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.2.19)(rollup@4.68.9)(srvx@1.0.8)(vite@8.3.8)(webpack@5.111.1(cssnano@7.1.9(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.33)(svgo@4.1.0))
       '@jridgewell/trace-mapping': 0.3.31
-      '@nuxt/cli': '@nuxt/cli-nightly@4.1.0-2611281345-d545d99(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@1.0.8))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@1.0.8)(vite@8.3.8)'
+      '@nuxt/cli': '@nuxt/cli-nightly@4.1.1-2611292259-9fed859(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@1.0.8))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@1.0.8)(vite@8.3.8)'
       '@nuxt/devtools-onboard': link:packages/devtools-onboard
       '@nuxt/kit': '@nuxt/kit-nightly@5.0.0-2611010234-c709ec8(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.2.19)(unplugin@3.7.0(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@1.0.8))(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.9)(srvx@1.0.8)(vite@8.3.8)(webpack@5.111.1(cssnano@7.1.9(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.33)(svgo@4.1.0)))'
       '@nuxt/nitro-server': '@nuxt/nitro-server-nightly@5.0.0-2611010234-c709ec8(32cc8ac5fe7d720444091047b6b0b1bc)'
@@ -14992,7 +14992,7 @@ snapshots:
     dependencies:
       '@dxup/nuxt': 0.5.10(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(confbox@0.2.4)(crossws@0.4.17(srvx@1.0.8))(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.2.19)(rollup@4.68.9)(srvx@1.0.8)(vite@8.3.8)(webpack@5.111.1(cssnano@7.1.9(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.33)(svgo@4.1.0))
       '@jridgewell/trace-mapping': 0.3.31
-      '@nuxt/cli': '@nuxt/cli-nightly@4.1.0-2611281345-d545d99(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@1.0.8))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@1.0.8)(vite@8.3.8)'
+      '@nuxt/cli': '@nuxt/cli-nightly@4.1.1-2611292259-9fed859(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@1.0.8))(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(srvx@1.0.8)(vite@8.3.8)'
       '@nuxt/devtools-onboard': link:packages/devtools-onboard
       '@nuxt/kit': '@nuxt/kit-nightly@5.0.0-2611010234-c709ec8(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.2.19)(unplugin@3.7.0(@vitejs/devtools@0.8.3)(crossws@0.4.17(srvx@1.0.8))(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.9)(srvx@1.0.8)(vite@8.3.8)(webpack@5.111.1(cssnano@7.1.9(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.33)(svgo@4.1.0)))'
       '@nuxt/nitro-server': '@nuxt/nitro-server-nightly@5.0.0-2611010234-c709ec8(8b69728bb70a50dca7b89982b1a91fa5)'
