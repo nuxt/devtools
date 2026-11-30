@@ -147,9 +147,12 @@ const parsedQuery = computed(() => {
     ...parseInputs(routeInputs.query),
   }
 })
-// Requests without a body have no payload to describe
+// Requests without a body have no payload to describe, so the prefilled
+// JSON content type is left out. Any other value is sent as entered.
 function isSkippedHeader(input: ServerRouteInput) {
-  return !hasBody.value && input.key?.toLowerCase() === 'content-type'
+  return !hasBody.value
+    && input.key?.toLowerCase() === 'content-type'
+    && input.value === 'application/json'
 }
 const parsedHeader = computed(() => {
   return {
