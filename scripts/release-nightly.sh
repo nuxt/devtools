@@ -25,6 +25,11 @@ fi
 
 # Release packages
 for p in packages/* ; do
+  # No longer published to the nightly channel
+  if [[ "$p" == "packages/devtools-ui-kit" ]] ; then
+    echo "Skipping $p"
+    continue
+  fi
   pushd $p
   echo "Publishing $p"
   cp ../../LICENSE .
