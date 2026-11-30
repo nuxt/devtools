@@ -147,20 +147,19 @@ const parsedQuery = computed(() => {
     ...parseInputs(routeInputs.query),
   }
 })
+// Requests without a body have no payload to describe
+function isSkippedHeader(input: ServerRouteInput) {
+  return !hasBody.value && input.key?.toLowerCase() === 'content-type'
+}
 const parsedHeader = computed(() => {
-  const headers: Record<string, any> = {
-    ...parseInputs(inputDefaults.value.headers),
-    ...parseInputs(routeInputs.headers),
+  return {
+    ...parseInputs(inputDefaults.value.headers?.filter(i => !isSkippedHeader(i))),
+    ...parseInputs(routeInputs.headers.filter(i => !isSkippedHeader(i))),
   }
-  // Requests without a body have no payload to describe
-  if (!hasBody.value) {
-    for (const key of Object.keys(headers)) {
-      if (key.toLowerCase() === 'content-type')
-        delete headers[key]
-    }
-  }
-  return headers
 })
+const skippedInput = computed(() => activeTab.value === 'headers'
+  ? isSkippedHeader
+  : undefined)
 const parsedBody = computed(() => {
   return hasBody.value
     ? selectedTabInput.value === 'json'
@@ -315,7 +314,7 @@ const tabs = computed(() => {
   items.push({
     name: 'Headers',
     slug: 'headers',
-    length: routeInputs.headers.length,
+    length: routeInputs.headers.filter(i => !isSkippedHeader(i)).length,
   })
   items.push({
     name: 'Cookies',
@@ -551,7 +550,7 @@ const copy = useCopy()
       </div>
     </div>
     <DefineDefaultInputs>
-      <ServerRouteInputs v-model="currentParams" :default="{ active: true, type: 'string' }" max-h-xs of-auto>
+      <ServerRouteInputs v-model="currentParams" :default="{ active: true, type: 'string' }" :skipped="skippedInput" max-h-xs of-auto>
         <template v-if="inputDefaults[activeTab]?.length">
           <div flex="~ gap2" mb--2 items-center op50>
             <div w-5 x-divider />
@@ -565,7 +564,7 @@ const copy = useCopy()
             />
             <div x-divider />
           </div>
-          <ServerRouteInputs v-model="inputDefaults[activeTab]" disabled p0 />
+          <ServerRouteInputs v-model="inputDefaults[activeTab]" :skipped="skippedInput" disabled p0 />
         </template>
       </ServerRouteInputs>
     </DefineDefaultInputs>

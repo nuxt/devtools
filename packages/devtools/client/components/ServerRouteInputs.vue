@@ -7,6 +7,8 @@ const props = withDefaults(defineProps<{
   keys?: string[]
   default?: any
   disabled?: boolean
+  /** Marks inputs that are not sent with the request */
+  skipped?: (item: any) => boolean
 }>(), {
   keys: () => [],
   disabled: false,
@@ -90,7 +92,12 @@ watch(() => params, (items) => {
 
 <template>
   <div p4 flex="~ col gap-4">
-    <div v-for="(item, index) in params" :key="index" flex="~ gap-2" justify-around>
+    <div
+      v-for="(item, index) in params" :key="index"
+      flex="~ gap-2" justify-around
+      :class="skipped?.(item) ? 'op40' : ''"
+      :title="skipped?.(item) ? 'Not sent with this request' : undefined"
+    >
       <slot name="input" :item="item" />
 
       <template v-for="key of filteredKeys" :key="key">
