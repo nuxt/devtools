@@ -94,13 +94,18 @@ async function loadWorkspace(dir: string) {
   }
 }
 
+// Packages that are no longer published to the nightly channel
+const SKIP_NIGHTLY = [
+  '@nuxt/devtools-ui-kit',
+]
+
 async function main() {
   const workspace = await loadWorkspace(process.cwd())
 
   const commit = execSync('git rev-parse --short HEAD').toString('utf-8').trim()
   const date = Math.round(Date.now() / (1000 * 60))
 
-  for (const pkg of workspace.packages.filter(p => !p.data.private)) {
+  for (const pkg of workspace.packages.filter(p => !p.data.private && !SKIP_NIGHTLY.includes(p.data.name))) {
     workspace.setVersion(pkg.data.name, `${pkg.data.version}-${date}.${commit}`)
     workspace.rename(pkg.data.name, `${pkg.data.name}-nightly`)
   }
