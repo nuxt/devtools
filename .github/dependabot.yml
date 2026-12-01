@@ -1,0 +1,20 @@
+# Dependencies are updated manually with taze (`pnpm exec taze major -r -w`).
+# Disable Dependabot version updates and ignore all deps so it opens no PRs.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /playgrounds-ecosystem/modules
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
