@@ -51,7 +51,9 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
     // mounts reflect the live server state. `nitro.meta.majorVersion` tells us
     // which engine (and therefore which runtime import) the handler needs;
     // older nitropack v2 releases predate `meta`, hence the fallback.
-    const engine = ((nitro as { meta?: { majorVersion?: number } }).meta?.majorVersion ?? 2) >= 3 ? 'v3' : 'v2'
+    const engine = ((nitro as { meta?: { majorVersion?: number } }).meta?.majorVersion ?? 2) >= 3
+      ? 'v3'
+      : 'v2'
     ;(nitro.options.handlers as Array<{ route: string, handler: string }>).push({
       route: DEVTOOLS_STORAGE_ROUTE,
       handler: join(runtimeDir, `nitro/storage-handler-${engine}`),
@@ -91,7 +93,11 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
       for (const { event, key } of batch.events) {
         if (shouldIgnoreStorageKey(key))
           continue
-        ctx.devtoolsKit?.rpc.broadcast({ method: 'callHook', args: ['storage:key:update', key, event], event: true } as any)
+        ctx.devtoolsKit?.rpc.broadcast({
+          method: 'callHook',
+          args: ['storage:key:update', key, event],
+          event: true,
+        } as any)
       }
     }
     catch {
@@ -132,17 +138,17 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
       }
     },
     async getStorageItem(key: string) {
-      if (!bridgeAvailable)
+      if (!bridgeAvailable || shouldIgnoreStorageKey(key))
         return null
       return await callBridge<StorageValue>('getItem', [key])
     },
     async setStorageItem(key: string, value: StorageValue) {
-      if (!bridgeAvailable)
+      if (!bridgeAvailable || shouldIgnoreStorageKey(key))
         return
       return await callBridge<void>('setItem', [key, value])
     },
     async removeStorageItem(key: string) {
-      if (!bridgeAvailable)
+      if (!bridgeAvailable || shouldIgnoreStorageKey(key))
         return
       return await callBridge<void>('removeItem', [key])
     },

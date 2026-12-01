@@ -3,10 +3,33 @@ export const DEVTOOLS_STORAGE_ROUTE = '/__nuxt_devtools__/storage'
 /**
  * Mounts Nitro adds for its own bookkeeping.
  */
-export const IGNORE_STORAGE_MOUNTS = ['root', 'build', 'src', 'cache', 'assets']
+export const IGNORE_STORAGE_MOUNTS = [
+  'root',
+  'build',
+  'src',
+  'cache',
+  'assets',
+]
 
+/**
+ * Same normalisation unstorage applies before routing a key to a mount, so
+ * `/root:x`, `:root:x`, `root/x` and `\\root\\x` all resolve to `root`.
+ * Inlined to avoid importing either unstorage major.
+ */
+export function normalizeStorageKey(key: string) {
+  return key.split('?')[0]?.replace(/[/\\]/g, ':').replace(/:+/g, ':').replace(/^:|:$/g, '') || ''
+}
+
+// Mounts backed by the project itself (`root`/`src` are the filesystem) stay
+// off limits for listing and for every item operation alike.
 export function shouldIgnoreStorageKey(key: string) {
-  return IGNORE_STORAGE_MOUNTS.includes(key.split(':')[0]!)
+  return IGNORE_STORAGE_MOUNTS.includes(normalizeStorageKey(key).split(':')[0]!)
+}
+
+function assertAllowedKey(key: unknown): string {
+  if (typeof key !== 'string' || shouldIgnoreStorageKey(key))
+    throw new Error('[nuxt-devtools] Storage key is not allowed')
+  return key
 }
 
 export type StorageBridgeMethod = 'getKeys' | 'getItem' | 'setItem' | 'removeItem' | 'pullWatchEvents'
@@ -91,14 +114,21 @@ export async function handleStorageBridgeRequest(storage: StorageBridgeStorage, 
 
   const args = body.args ?? []
   switch (body.method) {
-    case 'getKeys':
-      return { result: await storage.getKeys(args[0] as string | undefined) }
+    case 'getKeys': {
+      const base = args[0]
+      if (base != null && typeof base !== 'string')
+        throw new Error('[nuxt-devtools] Storage base must be a string')
+      const keys = await storage.getKeys(base ?? undefined)
+      return {
+        result: keys.filter(key => !shouldIgnoreStorageKey(key)),
+      }
+    }
     case 'getItem':
-      return { result: await storage.getItem(args[0] as string) }
+      return { result: await storage.getItem(assertAllowedKey(args[0])) }
     case 'setItem':
-      return { result: await storage.setItem(args[0] as string, args[1]) }
+      return { result: await storage.setItem(assertAllowedKey(args[0]), args[1]) }
     case 'removeItem':
-      return { result: await storage.removeItem(args[0] as string) }
+      return { result: await storage.removeItem(assertAllowedKey(args[0])) }
     case 'pullWatchEvents': {
       const state = await ensureWatcher(storage)
       const [instance, cursor] = args as [string | undefined, number | undefined]

@@ -1,77 +1,108 @@
+import type { StorageBridgeStorage } from '../src/runtime/nitro/storage-bridge'
 import type { NuxtDevtoolsServerContext } from '../src/types'
-import fsp from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { createHooks } from 'hookable'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { handleStorageBridgeRequest } from '../src/runtime/nitro/storage-bridge'
 import { setupStorageRPC } from '../src/server-rpc/storage'
 
-let root: string
-let projectDir: string
-let rpc: ReturnType<typeof setupStorageRPC>
+const TOKEN = 'test-token'
 
-// `root` is an fs mount over a stand-in project dir, like Nitro's dev `root`
-// mount; `db` is an ordinary user mount.
-beforeEach(async () => {
-  root = await fsp.mkdtemp(join(tmpdir(), 'nuxt-devtools-storage-'))
-  projectDir = join(root, 'project')
-  await fsp.mkdir(projectDir)
-  await fsp.writeFile(join(projectDir, 'nuxt.config.ts'), 'original')
+// Every spelling unstorage routes to the `root` mount.
+const deniedKeys = [
+  'root:nuxt.config.ts',
+  '/root:nuxt.config.ts',
+  ':root:nuxt.config.ts',
+  'root/nuxt.config.ts',
+  '\\root\\nuxt.config.ts',
+]
 
-  const hooks = createHooks()
-  rpc = setupStorageRPC({
-    nuxt: {
-      hook: hooks.hook.bind(hooks),
-    },
-  } as unknown as NuxtDevtoolsServerContext)
-  await hooks.callHook('nitro:init', {
-    options: {
-      storage: {
-        root: { driver: 'fs', base: projectDir },
-        db: {
-          driver: 'fs',
-          base: join(root, 'db'),
-        },
-      },
-    },
-    logger: {
-      warn: () => {},
-    },
+function createFakeStorage() {
+  const data = new Map<string, unknown>([
+    ['root:nuxt.config.ts', 'original'],
+    ['db:users', 'alice'],
+  ])
+  return {
+    data,
+    getKeys: vi.fn(async () => [
+      ...data.keys(),
+    ]),
+    getItem: vi.fn(async (key: string) => data.get(key) ?? null),
+    setItem: vi.fn(async (key: string, value: unknown) => {
+      data.set(key, value)
+    }),
+    removeItem: vi.fn(async (key: string) => {
+      data.delete(key)
+    }),
+  } satisfies StorageBridgeStorage & { data: Map<string, unknown> }
+}
+
+describe('storage bridge denylist', () => {
+  let storage: ReturnType<typeof createFakeStorage>
+  beforeEach(() => {
+    storage = createFakeStorage()
   })
-})
 
-afterEach(() => fsp.rm(root, { recursive: true, force: true }))
+  const call = (method: any, args: unknown[], token = TOKEN) =>
+    handleStorageBridgeRequest(storage, { token, method, args }, TOKEN)
 
-const readProjectConfig = () => fsp.readFile(join(projectDir, 'nuxt.config.ts'), 'utf-8')
-
-describe('storage mount denylist', () => {
-  // Every spelling unstorage routes to the `root` mount.
-  const deniedKeys = [
-    'root:nuxt.config.ts',
-    '/root:nuxt.config.ts',
-    ':root:nuxt.config.ts',
-    'root/nuxt.config.ts',
-    '\\root\\nuxt.config.ts',
-  ]
+  it('rejects requests without the dev auth token', async () => {
+    await expect(call('getItem', ['db:users'], 'wrong')).rejects.toThrow(/token/)
+    await expect(handleStorageBridgeRequest(storage, undefined, TOKEN)).rejects.toThrow(/token/)
+    expect(storage.getItem).not.toHaveBeenCalled()
+  })
 
   it.each(deniedKeys)('refuses to read, write or remove %s', async (key) => {
-    expect(await rpc.getStorageItem(key)).toBeNull()
-
-    await rpc.setStorageItem(key, 'overwritten')
-    expect(await readProjectConfig()).toBe('original')
-
-    await rpc.removeStorageItem(key)
-    expect(await readProjectConfig()).toBe('original')
+    await expect(call('getItem', [key])).rejects.toThrow(/not allowed/)
+    await expect(call('setItem', [key, 'overwritten'])).rejects.toThrow(/not allowed/)
+    await expect(call('removeItem', [key])).rejects.toThrow(/not allowed/)
+    expect(storage.getItem).not.toHaveBeenCalled()
+    expect(storage.setItem).not.toHaveBeenCalled()
+    expect(storage.removeItem).not.toHaveBeenCalled()
+    expect(storage.data.get('root:nuxt.config.ts')).toBe('original')
   })
 
   it('lists and serves user mounts only', async () => {
-    await rpc.setStorageItem('db:users', 'alice')
+    expect(await call('getKeys', [])).toEqual({
+      result: ['db:users'],
+    })
+    expect(await call('getItem', ['db:users'])).toEqual({ result: 'alice' })
+  })
+})
 
-    expect(await rpc.getStorageItem('db:users')).toBe('alice')
-    expect(await rpc.getStorageKeys()).toEqual(['db:users'])
+describe('storage rpc denylist', () => {
+  it('never forwards denied keys and hides denied mounts', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const hooks = createHooks()
+    const rpc = setupStorageRPC({
+      nuxt: {
+        hook: hooks.hook.bind(hooks),
+        options: {
+          dev: true,
+          devServer: { url: 'http://localhost:3000/' },
+        },
+      },
+    } as unknown as NuxtDevtoolsServerContext)
+    await hooks.callHook('nitro:init', {
+      options: {
+        storage: {
+          root: { driver: 'fs', base: '/project' },
+          db: { driver: 'fs', base: '/db' },
+        },
+        handlers: [],
+      },
+      logger: {
+        warn: () => {},
+      },
+    })
+
     expect(Object.keys(await rpc.getStorageMounts())).toEqual(['db'])
 
-    await rpc.removeStorageItem('db:users')
-    expect(await rpc.getStorageKeys()).toEqual([])
+    for (const key of deniedKeys) {
+      expect(await rpc.getStorageItem(key)).toBeNull()
+      await rpc.setStorageItem(key, 'overwritten')
+      await rpc.removeStorageItem(key)
+    }
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
   })
 })
