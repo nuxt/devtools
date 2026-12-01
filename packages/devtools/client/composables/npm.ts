@@ -1,8 +1,7 @@
 import type { NpmCommandOptions } from '../../src/types'
-import { useNuxtApp } from '#app/nuxt'
-import semver from 'semver'
+import { satisfies } from 'verkit'
 import { computed, ref } from 'vue'
-import { ensureDevAuthToken } from './dev-auth'
+import { useNuxtApp } from '#app/nuxt'
 import { rpc } from './rpc'
 import { useAsyncState } from './utils'
 
@@ -18,7 +17,7 @@ export function usePackageUpdate(name: string, options?: NpmCommandOptions): Ret
 }
 
 export function useNuxtVersion() {
-  return useAsyncState('npm:check:nuxt', () => rpc.checkForUpdateFor('nuxt'))
+  return usePackageUpdate('nuxt').info
 }
 
 export function satisfyNuxtVersion(range: string) {
@@ -26,7 +25,7 @@ export function satisfyNuxtVersion(range: string) {
   return computed(() => {
     if (!nuxt?.value?.current)
       return false
-    return semver.satisfies(nuxt.value.current, range)
+    return satisfies(nuxt.value.current, range)
   })
 }
 
@@ -40,9 +39,12 @@ function getPackageUpdate(name: string, options?: NpmCommandOptions) {
 
   // @ts-expect-error missing hooks type
   nuxt.hook('devtools:terminal:exit', ({ id, code }) => {
-    if (id !== processId || !processId)
+    // Compare against the tracked id value, not the ref object.
+    if (!processId.value || id !== processId.value)
       return
-    state.value = code === 0 ? 'updated' : 'idle'
+    state.value = code === 0
+      ? 'updated'
+      : 'idle'
   })
 
   async function update(confirm: (command: string) => Promise<boolean>) {
@@ -58,7 +60,7 @@ function getPackageUpdate(name: string, options?: NpmCommandOptions) {
 
     state.value = 'running'
 
-    processId.value = (await rpc.runNpmCommand(await ensureDevAuthToken(), 'update', name, options))?.processId
+    processId.value = (await rpc.runNpmCommand('update', name, options))?.processId
 
     return processId.value
   }
@@ -66,7 +68,7 @@ function getPackageUpdate(name: string, options?: NpmCommandOptions) {
   async function restart() {
     if (state.value !== 'updated')
       return
-    await rpc.restartNuxt(await ensureDevAuthToken())
+    await rpc.restartNuxt()
   }
 
   return {

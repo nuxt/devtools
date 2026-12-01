@@ -4,20 +4,33 @@ import type { $Fetch } from 'ofetch'
 import type { Ref } from 'vue'
 
 import type { Router } from 'vue-router'
-// eslint-disable-next-line ts/ban-ts-comment
-// @ts-ignore tsconfig
-import { useAppConfig, useRuntimeConfig } from '#imports'
-import { NuxtDevtoolsFrame, NuxtDevtoolsInspectPanel } from '@nuxt/devtools/webcomponents'
-import { setIframeServerContext } from '@vue/devtools-kit'
+import { getDevframeClientContext } from '@devframes/hub/client'
+import { NuxtDevtoolsInspectPanel } from '@nuxt/devtools/webcomponents'
 
 import { createHooks } from 'hookable'
 import { debounce } from 'perfect-debounce'
 import { events as inspectorEvents, hasData as inspectorHasData, state as inspectorState } from 'vite-plugin-vue-tracer/client/overlay'
-import { computed, markRaw, nextTick, reactive, ref, shallowReactive, shallowRef, toRef, watch } from 'vue'
+import { computed, effect, isRef, markRaw, nextTick, reactive, ref, shallowReactive, shallowRef, toRef } from 'vue'
+// eslint-disable-next-line ts/ban-ts-comment
+// @ts-ignore tsconfig
+import { useAppConfig } from '#imports'
 
 import { initTimelineMetrics } from '../../function-metrics-helpers'
-import { settings } from '../../settings'
-import { popupWindow, state } from './state'
+
+// Host controls must update the visible Devframe viewer context, rather than
+// Vite's separate dock-registration context. Target the shared-frame anchor
+// explicitly so open/navigate always mounts the one kept-alive client iframe
+// used by every Nuxt tab.
+const NUXT_DOCK_ANCHOR_ID = 'nuxt:devtools'
+
+// The "Inspect Vue component" dock action registered by vite-plugin-vue-tracer.
+// It is an on/off tool: while it is on, the hub hides the DevTools panel, and
+// brings it back once the tool is turned off (after a pick, or on Escape).
+const VUE_TRACER_DOCK_ID = 'vue-tracer'
+
+function getDevframeContext() {
+  return getDevframeClientContext() as any
+}
 
 const clientRef = shallowRef<NuxtDevtoolsHostClient>()
 
@@ -36,7 +49,6 @@ export async function setupDevToolsClient({
   timeMetric: any
   router: Router
 }) {
-  let iframe: HTMLIFrameElement | undefined
   let inspector: NuxtDevtoolsHostClient['inspector'] | undefined
 
   const colorMode = useClientColorMode()
@@ -47,37 +59,30 @@ export async function setupDevToolsClient({
     hooks: createHooks(),
     inspector: getInspectorInstance(),
 
-    getIframe,
-    syncClient,
-
     devtools: {
       toggle() {
-        if (state.value.open)
-          client.devtools.close()
-        else
-          client.devtools.open()
+        const ctx = getDevframeContext()
+        if (ctx)
+          ctx.docks.toggleEntry(NUXT_DOCK_ANCHOR_ID)
       },
       close() {
-        if (!state.value.open)
-          return
-        state.value.open = false
-        if (popupWindow.value) {
-          try {
-            popupWindow.value.close()
-          }
-          catch {
-          }
-          popupWindow.value = null
-        }
+        const ctx = getDevframeContext()
+        if (ctx)
+          closePanel(ctx)
       },
       open() {
-        if (state.value.open)
-          return
-        state.value.open = true
+        const ctx = getDevframeContext()
+        if (ctx) {
+          ctx.panel.session.open = true
+          ctx.docks.switchEntry(NUXT_DOCK_ANCHOR_ID)
+        }
       },
       async navigate(path: string) {
-        if (!state.value.open)
-          await client.devtools.open()
+        const ctx = getDevframeContext()
+        if (ctx) {
+          ctx.panel.session.open = true
+          ctx.docks.switchEntry(NUXT_DOCK_ANCHOR_ID)
+        }
         await client.hooks.callHook('host:action:navigate', path)
       },
       async reload() {
@@ -97,7 +102,6 @@ export async function setupDevToolsClient({
           router.push(path)
       },
       colorMode,
-      frameState: state,
       $fetch: globalThis.$fetch as $Fetch,
     },
 
@@ -112,78 +116,6 @@ export async function setupDevToolsClient({
   })
 
   window.__NUXT_DEVTOOLS_HOST__ = client
-
-  function syncClient() {
-    if (!client.inspector)
-      client.inspector = getInspectorInstance()
-
-    try {
-      iframe?.contentWindow?.__NUXT_DEVTOOLS_VIEW__?.setClient(client)
-    }
-    catch {
-      // cross-origin
-    }
-    return client
-  }
-
-  function getIframe() {
-    if (!iframe) {
-      const runtimeConfig = useRuntimeConfig()
-      const CLIENT_BASE = '/__nuxt_devtools__/client'
-      const CLIENT_PATH = `${runtimeConfig.app.baseURL.replace(CLIENT_BASE, '/')}${CLIENT_BASE}`.replace(/\/+/g, '/')
-      const initialUrl = CLIENT_PATH + state.value.route
-      iframe = document.createElement('iframe')
-
-      // custom iframe props
-      for (const [key, value] of Object.entries(runtimeConfig.app.devtools?.iframeProps || {}))
-        iframe.setAttribute(key, String(value))
-
-      iframe.id = 'nuxt-devtools-iframe'
-      iframe.src = initialUrl
-      iframe.onload = async () => {
-        try {
-          setIframeServerContext(iframe!)
-          await waitForClientInjection()
-          client.syncClient()
-        }
-        catch (e) {
-          console.error('Nuxt DevTools client injection failed')
-          console.error(e)
-        }
-      }
-    }
-
-    return iframe
-  }
-
-  function waitForClientInjection(retry = 20, timeout = 300) {
-    let lastError: any
-    const test = () => {
-      try {
-        return !!iframe?.contentWindow?.__NUXT_DEVTOOLS_VIEW__
-      }
-      catch (e) {
-        lastError = e
-      }
-      return false
-    }
-
-    if (test())
-      return
-
-    return new Promise<void>((resolve, reject) => {
-      const interval = setInterval(() => {
-        if (test()) {
-          clearInterval(interval)
-          resolve()
-        }
-        else if (retry-- <= 0) {
-          clearInterval(interval)
-          reject(lastError)
-        }
-      }, timeout)
-    })
-  }
 
   function getInspectorInstance(): NuxtDevtoolsHostClient['inspector'] {
     if (inspector)
@@ -200,11 +132,60 @@ export async function setupDevToolsClient({
     Object.assign(component.style, {
       zIndex: 999999,
       position: 'fixed',
+      left: '0',
+      top: '0',
     })
+    // Keep the inspect panel in the browser's top layer, above the DevTools
+    // dock and panel whatever their z-index: once a pick ends, the hub brings
+    // the panel back while this one is still showing. It renders nothing
+    // without a pick, so it can stay there. Browsers without the Popover API
+    // fall back to the z-index above.
+    const supportsTopLayer = typeof component.showPopover === 'function'
+    function raiseToTopLayer() {
+      if (!supportsTopLayer)
+        return
+      if (component.matches(':popover-open'))
+        component.hidePopover()
+      component.showPopover()
+    }
+    if (supportsTopLayer) {
+      component.popover = 'manual'
+      // Undo the UA styles of `[popover]`
+      Object.assign(component.style, {
+        inset: 'auto',
+        margin: '0',
+        padding: '0',
+        border: 'none',
+        background: 'transparent',
+        overflow: 'visible',
+      })
+      raiseToTopLayer()
+    }
+    // Keep the DevTools panel hidden while the inspect panel is showing. A
+    // pick ends vue-tracer's dock tool, and the hub brings the DevTools panel
+    // back right away; hide it again until the inspect panel is closed.
+    let reopenPanelOnClose = false
+    function holdPanelWhileInspecting() {
+      // After vue-tracer's own `click` listener, which ends the tool
+      queueMicrotask(() => {
+        const ctx = getDevframeContext()
+        if (!props.matched || !ctx?.panel.session.open)
+          return
+        ctx.panel.session.open = false
+        reopenPanelOnClose = true
+      })
+    }
+
     component.addEventListener('close', () => {
       props.matched = undefined
       inspectorState.isEnabled = false
       inspectorState.isVisible = false
+      if (reopenPanelOnClose) {
+        reopenPanelOnClose = false
+        const ctx = getDevframeContext()
+        if (ctx)
+          ctx.panel.session.open = true
+      }
     })
     component.addEventListener('selectParent', () => {
       const parent = inspectorState.main?.getParent()
@@ -243,6 +224,9 @@ export async function setupDevToolsClient({
 
       props.matched = info
       props.mouse = { x: e.clientX, y: e.clientY }
+      // Above anything that entered the top layer since
+      raiseToTopLayer()
+      holdPanelWhileInspecting()
     })
 
     const isAvailable = ref(inspectorHasData())
@@ -252,21 +236,24 @@ export async function setupDevToolsClient({
       })
     }
 
+    // Drive the inspector through the dock action when it is there, so the
+    // hub moves the panel out of the way; fall back to the overlay itself.
+    function setActive(active: boolean) {
+      const ctx = getDevframeContext()
+      if (ctx?.docks.getStateById(VUE_TRACER_DOCK_ID)) {
+        ctx.docks.setActionActive(VUE_TRACER_DOCK_ID, active)
+        return
+      }
+      inspectorState.isVisible = active
+      inspectorState.isEnabled = active
+    }
+
     return inspector = markRaw({
       isAvailable,
       isEnabled: toRef(inspectorState, 'isVisible'),
-      enable: () => {
-        inspectorState.isVisible = true
-        inspectorState.isEnabled = true
-      },
-      disable: () => {
-        inspectorState.isVisible = false
-        inspectorState.isEnabled = false
-      },
-      toggle: () => {
-        inspectorState.isEnabled = !inspectorState.isEnabled
-        inspectorState.isVisible = inspectorState.isEnabled
-      },
+      enable: () => setActive(true),
+      disable: () => setActive(false),
+      toggle: () => setActive(!inspectorState.isEnabled),
     })
   }
 
@@ -275,68 +262,21 @@ export async function setupDevToolsClient({
 
   clientRef.value = client
 
-  // Experimental: Picture-in-Picture mode
-  // https://developer.chrome.com/docs/web-platform/document-picture-in-picture/
-  const documentPictureInPicture = window.documentPictureInPicture
-  if (documentPictureInPicture?.requestWindow) {
-    client.devtools.popup = async () => {
-      const iframe = getIframe()
-      if (!iframe)
-        return
-      const pip = popupWindow.value = await documentPictureInPicture.requestWindow({
-        width: Math.round(window.innerWidth * state.value.width / 100),
-        height: Math.round(window.innerHeight * state.value.height / 100),
-      }) as Window
-      const style = pip.document.createElement('style')
-      style.innerHTML = `
-        body {
-          margin: 0;
-          padding: 0;
-        }
-        iframe {
-          width: 100vw;
-          height: 100vh;
-          border: none;
-          outline: none;
-        }
-      `
-      pip.__NUXT_DEVTOOLS_DISABLE__ = true
-      pip.__NUXT_DEVTOOLS_IS_POPUP__ = true
-      // eslint-disable-next-line ts/ban-ts-comment
-      // @ts-ignore Missing types
-      pip.__NUXT__ = window.parent?.__NUXT__ || window.__NUXT__
-      pip.document.title = 'Nuxt DevTools'
-      pip.document.head.appendChild(style)
-      pip.document.body.appendChild(iframe)
-      pip.addEventListener('resize', () => {
-        state.value.width = Math.round(pip.innerWidth / window.innerWidth * 100)
-        state.value.height = Math.round(pip.innerHeight / window.innerHeight * 100)
-      })
-      pip.addEventListener('pagehide', () => {
-        popupWindow.value = null
-        pip.close()
-      })
-    }
-  }
-
-  const holder = document.createElement('div')
-  holder.id = 'nuxt-devtools-container'
-  holder.setAttribute('data-v-inspector-ignore', 'true')
-  document.body.appendChild(holder)
-
-  // Shortcut to toggle devtools
+  // Shortcut to toggle devtools (opens Vite DevTools panel with Nuxt DevTools entry)
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyD' && e.altKey && e.shiftKey)
       client.devtools.toggle()
   })
+}
 
-  const frame = new NuxtDevtoolsFrame(reactive({
-    client,
-    settings,
-    state,
-    popupWindow,
-  }))
-  holder.appendChild(frame)
+/**
+ * Close the Devframe panel the way its own close button does: the panel stays
+ * on screen while an entry is selected, so `session.open` alone only collapses
+ * the dock bar.
+ */
+function closePanel(ctx: any) {
+  ctx.docks.switchEntry(null)
+  ctx.panel.session.open = false
 }
 
 export function useClientColorMode(): Ref<ColorScheme> {
@@ -431,14 +371,25 @@ function setupReactivity(client: NuxtDevtoolsHostClient, router: Router | undefi
   }, 100, { trailing: true })
 
   // trigger update for reactivity
-  watch(() => [
-    client.nuxt.payload,
-    client.app.colorMode.value,
-    client.metrics.loading(),
-    timeMetric,
-  ], () => {
-    refreshReactivity()
-  }, { deep: true })
+  //
+  // Not a `watch(..., { deep: true })`: that re-traverses the whole payload
+  // on every single mutation, so with a large payload each tick of a slider
+  // bound to `useState` froze the page. Here a mutation only schedules the
+  // refresh; the sources are traversed again (re-collecting dependencies)
+  // once, when the changes settle.
+  const runner = effect(() => {
+    traverse([
+      client.nuxt.payload,
+      client.app.colorMode.value,
+      client.metrics.loading(),
+      timeMetric,
+    ])
+  }, {
+    scheduler: debounce(() => {
+      runner()
+      client.hooks.callHook('host:update:reactivity')
+    }, 100, { trailing: true }),
+  })
 
   // trigger update for route change
   router?.afterEach(() => {
@@ -448,8 +399,28 @@ function setupReactivity(client: NuxtDevtoolsHostClient, router: Router | undefi
   client.nuxt.hook('app:mounted', () => {
     refreshReactivity()
   })
-  // record last route
-  client.hooks.hook('devtools:navigate', (path) => {
-    state.value.route = path
-  })
+}
+
+/**
+ * Read every nested value, so the running effect tracks all of them. Same
+ * coverage as a deep `watch`: refs, arrays, Maps, Sets and plain objects.
+ */
+function traverse(value: unknown, seen = new Set<unknown>()): void {
+  if (!value || typeof value !== 'object' || seen.has(value) || (value as any).__v_skip)
+    return
+  seen.add(value)
+  if (isRef(value)) {
+    traverse(value.value, seen)
+  }
+  else if (Array.isArray(value)) {
+    for (const item of value)
+      traverse(item, seen)
+  }
+  else if (value instanceof Map || value instanceof Set) {
+    value.forEach((item: unknown) => traverse(item, seen))
+  }
+  else if (Object.prototype.toString.call(value) === '[object Object]') {
+    for (const key in value)
+      traverse((value as Record<string, unknown>)[key], seen)
+  }
 }

@@ -49,12 +49,13 @@ function toggle(event?: MouseEvent) {
     document.documentElement.animate(
       {
         clipPath: isDark.value
-          ? [...clipPath].reverse()
+          ? clipPath.toReversed()
           : clipPath,
       },
       {
         duration: 400,
         easing: 'ease-in',
+        fill: 'forwards',
         pseudoElement: isDark.value
           ? '::view-transition-old(root)'
           : '::view-transition-new(root)',

@@ -31,10 +31,8 @@ export interface ModuleCustomTab {
   extraTabVNode?: VNode
 
   /**
-   * Require local authentication to access the tab
-   * It's highly recommended to enable this if the tab have sensitive information or have access to the OS
-   *
-   * @default false
+   * @deprecated No longer enforced client-side. Access to sensitive RPC
+   * methods is gated by Vite DevTools' own connection authorization instead.
    */
   requireAuth?: boolean
 }
@@ -68,6 +66,13 @@ export interface ModuleIframeView {
    * @default true
    */
   persistent?: boolean
+  /**
+   * Additional permissions to allow in the iframe
+   * These will be merged with the default permissions (clipboard-write, clipboard-read)
+   *
+   * @example ['camera', 'microphone', 'geolocation']
+   */
+  permissions?: string[]
 }
 
 export interface ModuleVNodeView {
@@ -120,6 +125,7 @@ export interface ModuleBuiltinTab {
   title?: string
   path?: string
   category?: TabCategory
+  defaultOrder?: number
   show?: () => MaybeRefOrGetter<any>
   badge?: () => MaybeRefOrGetter<number | string | undefined>
   onClick?: () => void

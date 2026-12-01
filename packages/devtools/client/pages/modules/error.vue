@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { definePageMeta } from '#imports'
 import { parse as parseStrackTrace } from 'error-stack-parser-es'
 import { computed } from 'vue'
+import { definePageMeta } from '#imports'
 import { useClient } from '~/composables/client'
 
 definePageMeta({
@@ -14,9 +14,13 @@ definePageMeta({
   },
 })
 
+const HTML_TAG_RE = /<.*?>/g
+
 const client = useClient()
 const error = computed(() => {
-  const err = client.value?.nuxt?.payload?.error as {
+  // `NuxtError`'s shape no longer overlaps enough with this loose display
+  // type for a direct cast; go through `unknown` as TS suggests.
+  const err = client.value?.nuxt?.payload?.error as unknown as {
     url?: string
     statusCode?: number
     statusMessage?: string
@@ -39,7 +43,7 @@ const stacks = computed(() => {
     // Nuxt server returns a HTML rendered stacktrace, workaround by removing all HTML tags
     if (error.value.stack.startsWith('<pre>')) {
       return parseStrackTrace({
-        stack: error.value.stack.replace(/<.*?>/g, ''),
+        stack: error.value.stack.replace(HTML_TAG_RE, ''),
       } as any)
     }
     return parseStrackTrace(error.value)

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { ServerRouteInfo } from '~/../../src/types'
-import { definePageMeta } from '#imports'
 import Fuse from 'fuse.js'
 import { computed, ref } from 'vue'
+import { definePageMeta } from '#imports'
 import { ServerRouteTabIcons } from '~/composables/constants'
 import { useServerRoutes } from '~/composables/state'
 import { useCurrentServeRoute } from '~/composables/state-routes'
@@ -18,6 +18,8 @@ definePageMeta({
     return () => routes.value?.length
   },
 })
+
+const NON_WORD_CHARS_RE = /\W/g
 
 const inputDefaultsDrawer = ref(false)
 
@@ -76,7 +78,7 @@ const filterByCollection = computed(() => {
 
     const newCollection: ServerRouteInfo = {
       route: routeName,
-      filepath: routeName.replace(/\W/g, '-').toLowerCase(),
+      filepath: routeName.replace(NON_WORD_CHARS_RE, '-').toLowerCase(),
       type: 'collection',
       routes: [],
     }
@@ -107,7 +109,7 @@ const filterByCollection = computed(() => {
       }
     }
 
-    if (collectionNames.length > 0 && collectionNames[collectionNames.length - 1]!.includes('.'))
+    if (collectionNames.length > 0 && collectionNames.at(-1)!.includes('.'))
       collectionNames.pop()
 
     collectionNames.forEach((collectionName) => {
@@ -124,7 +126,9 @@ const filterByCollection = computed(() => {
 })
 
 function toggleView() {
-  view.value = view.value === 'tree' ? 'list' : 'tree'
+  view.value = view.value === 'tree'
+    ? 'list'
+    : 'tree'
 }
 
 function capitalize(str: string) {

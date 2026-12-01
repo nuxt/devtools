@@ -1,10 +1,12 @@
+import { useClipboard } from '@vueuse/core'
 import { useRouter } from '#app/composables/router'
 import { devtoolsUiShowNotification } from '#imports'
-import { useClipboard } from '@vueuse/core'
 import { rpc } from './rpc'
 import { useServerConfig, useVirtualFiles } from './state'
 import { useCurrentVirtualFile } from './state-routes'
 import { telemetry } from './telemetry'
+
+const COLON_SEPARATOR_RE = /:/g
 
 export function useOpenInEditor() {
   const config = useServerConfig()
@@ -21,7 +23,7 @@ export function useOpenInEditor() {
       ? `#build${filepath.slice(buildDir.length)}`
       : filepath
 
-    const [realpath, _line = 1, _col = 0] = path.split(/:/g)
+    const [realpath, _line = 1, _col = 0] = path.split(COLON_SEPARATOR_RE)
 
     const vfs = virtualFiles.value?.entries.find(i => i.path === realpath || i.id === realpath)
       || virtualFiles.value?.entries.find(i => i.path === filepath || i.id === filepath)

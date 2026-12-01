@@ -3,6 +3,7 @@ node_modules
 
 # Logs
 *.log*
+.turbo
 
 # Temp directories
 .temp
@@ -17,6 +18,9 @@ node_modules
 # Generated dirs
 dist
 
+# `pnpm pack` staging dir, left behind in the packed package's directory
+packages/*/package/
+
 # Nuxt
 .nuxt
 .output
@@ -25,6 +29,7 @@ dist
 .env
 .netlify
 .data
+.nuxtrc
 
 # Env
 .env
@@ -34,6 +39,12 @@ reports
 coverage
 *.lcov
 .nyc_output
+
+# Playwright
+playwright-report
+test-results
+tests/e2e/playwright-report
+tests/e2e/test-results
 
 # Intellij idea
 *.iml
@@ -54,3 +65,17 @@ packages/devtools/README.md
 
 clones
 packages/devtools/client/public/discovery/index.html
+
+# Agent skills from npm packages (managed by skills-npm)
+**/skills/npm-*
+
+.context
+.ghfs
+.omo
+
+# Local devtools tarballs for the ecosystem playgrounds (built by
+# playgrounds-ecosystem/scripts/pack-local.mjs)
+.tarballs
+.tarballs-staging
+
+.agents

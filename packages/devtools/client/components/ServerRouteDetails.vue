@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { $Fetch } from 'ofetch'
 import type { CodeSnippet, ServerRouteInfo, ServerRouteInput } from '~/../src/types'
-import { useCookie } from '#app/composables/cookie'
 import { createReusableTemplate, useLocalStorage, watchDebounced } from '@vueuse/core'
 import JsonEditorVue from 'json-editor-vue'
 import { computed, reactive, ref, watchEffect } from 'vue'
+import { useCookie } from '#app/composables/cookie'
 import { getColorMode, useClient } from '~/composables/client'
 import { ComposablesDocs } from '~/composables/constants'
 import { useOpenInEditor } from '~/composables/editor'
@@ -70,15 +70,38 @@ const started = ref(false)
 
 const openInEditor = useOpenInEditor()
 
-const parsedRoute = computed(() => props.route.route?.split(/((?:\*\*)?:\w+)/g))
+const ROUTE_PARAM_RE = /((?:\*\*)?:\w+)/g
+
+const parsedRoute = computed(() => props.route.route?.split(ROUTE_PARAM_RE))
 const paramNames = computed(() => parsedRoute.value?.filter(i => i.startsWith(':') || i.startsWith('**:')) || [])
 
 const routeMethod = ref(props.route.method || 'GET')
 const routeParams = ref<{ [key: string]: string }>({})
 const routeInputs = reactive({
-  query: [{ active: true, key: '', value: '', type: 'string' }] as ServerRouteInput[],
-  body: [{ active: true, key: '', value: '', type: 'string' }] as ServerRouteInput[],
-  headers: [{ active: true, key: 'Content-Type', value: 'application/json', type: 'string' }] as ServerRouteInput[],
+  query: [
+    {
+      active: true,
+      key: '',
+      value: '',
+      type: 'string',
+    },
+  ] as ServerRouteInput[],
+  body: [
+    {
+      active: true,
+      key: '',
+      value: '',
+      type: 'string',
+    },
+  ] as ServerRouteInput[],
+  headers: [
+    {
+      active: true,
+      key: 'Content-Type',
+      value: 'application/json',
+      type: 'string',
+    },
+  ] as ServerRouteInput[],
 })
 const routeInputBodyJSON = ref<any>({})
 const {
@@ -92,7 +115,14 @@ const resolvedSendFrom = computed(() => {
   return sendFrom.value
 })
 
-const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']
+const methods = [
+  'GET',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  'HEAD',
+]
 // https://github.com/unjs/h3/blob/main/src/utils/body.ts#L19
 const bodyPayloadMethods = ['PATCH', 'POST', 'PUT', 'DELETE']
 const hasBody = computed(() => bodyPayloadMethods.includes(routeMethod.value.toUpperCase()))
@@ -167,7 +197,9 @@ function parseInputs(inputs: ServerRouteInput[] = []) {
   const formatted = Object.fromEntries(
     inputs.filter(({ active, key, value }) => active && key && value !== undefined).map(({ key, value }) => [key, value]),
   )
-  return Object.entries(formatted).length ? formatted : undefined
+  return Object.entries(formatted).length
+    ? formatted
+    : undefined
 }
 
 async function fetchData() {
@@ -178,6 +210,7 @@ async function fetchData() {
 
   const f = resolvedSendFrom.value === 'app'
     ? client.value!.app!.$fetch
+    // eslint-disable-next-line unimport/auto-insert
     : $fetch as $Fetch
 
   telemetry('server-routes:fetch', {
@@ -332,7 +365,9 @@ watchDebounced([routeInputs, activeTab], () => {
       tab: paramNames.value.length ? 'params' : 'query',
       inputs: {
         ...routeInputs,
-        ...(paramNames.value.length ? { params: routeParams.value } : {}),
+        ...(paramNames.value.length
+          ? { params: routeParams.value }
+          : {}),
       },
     }
     savedRouteInputs.value.push(newEntry)

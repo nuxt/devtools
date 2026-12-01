@@ -1,51 +1,62 @@
-import type { PackageManager } from 'nypm'
+import type { DetectResult } from 'package-manager-detector'
 import type { NpmCommandOptions, NpmCommandType, NuxtDevtoolsServerContext, PackageUpdateInfo, ServerFunctions } from '../types'
 import fs from 'node:fs/promises'
-import { startSubprocess } from '@nuxt/devtools-kit'
-import isInstalledGlobally from 'is-installed-globally'
 import { parseModule } from 'magicast'
-import { addNuxtModule, getDefaultExportOptions } from 'magicast/helpers'
-import { detectPackageManager } from 'nypm'
+import { addNuxtModule } from 'magicast/helpers'
+import { detect } from 'package-manager-detector/detect'
 import { checkForUpdateOf } from '../npm'
 import { magicastGuard } from '../utils/magicast'
+import { removeNuxtModuleFromCode } from '../utils/nuxt-config'
+import { createUniqueSessionId } from '../utils/session-id'
+import { broadcastTerminalExit } from './terminals'
 
-export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerContext) {
-  let detectPromise: Promise<PackageManager | undefined> | undefined
+export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
+  const { nuxt } = ctx
+
+  function getTerminals() {
+    const kit = ctx.devtoolsKit
+    if (!kit)
+      throw new Error('[Nuxt DevTools] Vite DevTools kit is not connected yet.')
+    return kit.terminals
+  }
+  let detectPromise: Promise<DetectResult | null> | undefined
   const updatesPromise = new Map<string, Promise<PackageUpdateInfo | undefined>>()
 
   function getPackageManager() {
-    detectPromise ||= detectPackageManager(nuxt.options.rootDir)
+    detectPromise ||= detect({ cwd: nuxt.options.rootDir })
     return detectPromise
   }
 
   async function getNpmCommand(command: NpmCommandType, packageName: string, options: NpmCommandOptions = {}) {
     const {
       dev = true,
-      global = (packageName === '@nuxt/devtools' && isInstalledGlobally),
     } = options
     const agent = await getPackageManager()
 
     const name = agent?.name || 'npm'
 
-    // TODO: smartly detect dev/global installs as default
     if (command === 'install' || command === 'update') {
       return [
         name,
-        name === 'npm' ? 'install' : 'add',
+        name === 'npm'
+          ? 'install'
+          : 'add',
         `${packageName}@latest`,
         dev ? '-D' : '',
-        global ? '-g' : '',
         // In yarn berry, `--ignore-scripts` is removed
-        (name === 'yarn' && !agent?.version?.startsWith('1.')) ? '' : '--ignore-scripts',
+        (name === 'yarn' && !agent?.version?.startsWith('1.'))
+          ? ''
+          : '--ignore-scripts',
       ].filter(Boolean)
     }
 
     if (command === 'uninstall') {
       return [
         name,
-        name === 'npm' ? 'uninstall' : 'remove',
+        name === 'npm'
+          ? 'uninstall'
+          : 'remove',
         packageName,
-        global ? '-g' : '',
       ].filter(Boolean)
     }
   }
@@ -56,17 +67,26 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
     if (!args)
       return
 
-    const processId = `npm:${command}:${packageName}`
+    // A fresh id per run — completed sessions linger in the dock, so a fixed id
+    // would collide (`DF8200`) on the next update.
+    const processId = createUniqueSessionId(`npm:${command}:${packageName}`)
 
-    startSubprocess({
+    const session = await getTerminals().startChildProcess({
       command: args[0]!,
       args: args.slice(1),
     }, {
       id: processId,
-      name: `${command} ${packageName}`,
+      title: `${command} ${packageName}`,
       icon: 'i-logos-npm-icon',
-      restartable: false,
     })
+
+    // The run RPC returns immediately (before the process exits); a detached
+    // completion task emits the minimal `onTerminalExit` event so the generic
+    // package-update UI (`usePackageUpdate` + the restart prompt) can settle.
+    // The client already knows this `processId` from our return value.
+    void Promise.resolve(session.getResult()).then((result) => {
+      broadcastTerminalExit(ctx, processId, result.exitCode)
+    }).catch(() => {})
 
     return {
       processId,
@@ -83,21 +103,17 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
       return updatesPromise.get(name)!
     },
     getNpmCommand,
-    async runNpmCommand(token, ...args) {
-      await ensureDevAuthToken(token)
+    async runNpmCommand(...args) {
       return runNpmCommand(...args)
     },
-    async installNuxtModule(token: string, name: string, dry = true) {
-      await ensureDevAuthToken(token)
-
+    async installNuxtModule(name: string, dry = true, sessionId?: string) {
       const commands = (await getNpmCommand('install', name, { dev: true }))!
 
       const filepath = nuxt.options._nuxtConfigFile
 
       // use the latest generated config if available
       let source = latestGenerated
-      if (source == null)
-        source = await fs.readFile(filepath, 'utf-8')
+      source ??= await fs.readFile(filepath, 'utf-8')
 
       const generated = await magicastGuard(async () => {
         const mod = parseModule(source!, { sourceFileName: filepath })
@@ -105,24 +121,25 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
 
         return mod.generate().code
       })
-      const processId = `nuxt:add-module:${name}`
+      // Dry-run mints the unique id and hands it back to the client; the client
+      // threads that same id into the execution call so the session it tracks
+      // and the one we register are identical (no `onTerminalExit` needed).
+      const processId = sessionId ?? createUniqueSessionId(`nuxt:add-module:${name}`)
 
       if (!dry) {
         latestGenerated = generated // cache the latest generated config
         installSet.add(name)
 
-        const process = startSubprocess({
+        const session = await getTerminals().startChildProcess({
           command: commands[0]!,
           args: commands.slice(1),
         }, {
           id: processId,
-          name: `Install ${name}`,
+          title: `Install ${name}`,
           icon: 'carbon:intent-request-create',
-          restartable: false,
         })
 
-        const execa = process.getProcess()
-        const result = await execa
+        const result = await session.getResult()
 
         await Promise.resolve()
 
@@ -132,8 +149,22 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
         const code = result.exitCode
         if (code !== 0) {
           console.error(result.stderr)
+          ctx.notify({
+            message: `Failed to install ${name}`,
+            level: 'error',
+            description: `Process exited with code ${code}. Check the Install ${name} terminal for details.`,
+            category: 'module',
+            notify: true,
+          })
           throw new Error(`[Nuxt DevTools] Failed to install module, process exited with ${code}`)
         }
+
+        ctx.notify({
+          message: `Installed ${name}`,
+          level: 'success',
+          category: 'module',
+          notify: true,
+        })
 
         // If all modules have been installed, write back to the config file, and auto restart.
         if (installSet.size === 0) {
@@ -149,52 +180,50 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
         processId,
       }
     },
-    async uninstallNuxtModule(token: string, name: string, dry = true) {
-      await ensureDevAuthToken(token)
-
+    async uninstallNuxtModule(name: string, dry = true, sessionId?: string) {
       const commands = (await getNpmCommand('uninstall', name))!
 
       const filepath = nuxt.options._nuxtConfigFile
       const source = await fs.readFile(filepath, 'utf-8')
       const generated = await magicastGuard(async () => {
-        const mod = parseModule(source, { sourceFileName: filepath })
-
-        // TODO: remove module from config
-        // removeNuxtModule(mod, name)
-        const config = getDefaultExportOptions(mod)
-        config.modules ||= []
-        if (config.modules.includes(name)) {
-          Object.values(config.modules).forEach((value, index) => {
-            if (value === name)
-              config.modules.splice(index - 1, 1)
-          })
-        }
-
-        return mod.generate().code
+        return removeNuxtModuleFromCode(source, name, filepath)
       })
 
-      const processId = `nuxt:remove-module:${name}`
+      // Dry-run mints the unique id; the client threads it back on execution.
+      const processId = sessionId ?? createUniqueSessionId(`nuxt:remove-module:${name}`)
 
       if (!dry) {
-        const process = startSubprocess({
+        const session = await getTerminals().startChildProcess({
           command: commands[0]!,
           args: commands.slice(1),
         }, {
           id: processId,
-          name: `Uninstall ${name}`,
+          title: `Uninstall ${name}`,
           icon: 'carbon:intent-request-uninstall',
-          restartable: false,
         })
-        const execa = process.getProcess()
-        const result = await execa
+        const result = await session.getResult()
 
         await Promise.resolve()
 
         const code = result.exitCode
         if (code !== 0) {
           console.error(result.stderr)
+          ctx.notify({
+            message: `Failed to uninstall ${name}`,
+            level: 'error',
+            description: `Process exited with code ${code}. Check the Uninstall ${name} terminal for details.`,
+            category: 'module',
+            notify: true,
+          })
           throw new Error(`[Nuxt DevTools] Failed to uninstall module, process exited with ${code}`)
         }
+
+        ctx.notify({
+          message: `Uninstalled ${name}`,
+          level: 'success',
+          category: 'module',
+          notify: true,
+        })
 
         await fs.writeFile(filepath, generated, 'utf-8')
       }

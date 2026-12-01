@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { VfsFile } from '~/composables/state'
-import { definePageMeta } from '#imports'
 import Fuse from 'fuse.js'
 import { computed, ref, watchEffect } from 'vue'
+import { definePageMeta } from '#imports'
 import { useVirtualFiles } from '~/composables/state'
 import { useCurrentVirtualFile } from '~/composables/state-routes'
 
@@ -23,7 +23,7 @@ const current = ref<VfsFile>()
 watchEffect(() => {
   if (!fileId.value)
     return
-  const url = `/_vfs.json/${encodeURIComponent(fileId.value)}`
+  const url = `/_vfs/${encodeURIComponent(fileId.value)}`
   fetch(url, {
     headers: {
       accept: 'application/json',

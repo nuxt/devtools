@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PluginInfoWithMetic } from '@nuxt/devtools-kit/types'
-import { definePageMeta } from '#imports'
 import { computed } from 'vue'
+import { definePageMeta } from '#imports'
 import { useClient } from '~/composables/client'
 import { useServerApp } from '~/composables/state'
 
@@ -19,7 +19,9 @@ const plugins = computed((): PluginInfoWithMetic[] => {
   const metics = client.value?.metrics.clientPlugins() || []
 
   return plugins.map((plugin) => {
-    const p = typeof plugin === 'string' ? { src: plugin } : plugin
+    const p = typeof plugin === 'string'
+      ? { src: plugin }
+      : plugin
     return {
       ...p,
       metric: metics.find(m => m.src === p.src || m.src.startsWith(p.src)),

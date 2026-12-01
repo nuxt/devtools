@@ -1,25 +1,22 @@
 import type { TimelineServerState } from '@nuxt/devtools/types'
-
+import type { Plugin } from 'nuxt/app'
 import type { Router } from 'vue-router'
+import { shallowReactive, watchEffect } from 'vue'
+
 // eslint-disable-next-line ts/ban-ts-comment
 // @ts-ignore tsconfig
 import { defineNuxtPlugin, useRouter, useState } from '#imports'
-
-import { shallowReactive, watchEffect } from 'vue'
 import { setupHooksDebug } from '../shared/hooks'
 
-export default defineNuxtPlugin((nuxt: any) => {
+// Annotated so Nuxt's injection typing (`typeof import(this).default`) does
+// not have to infer through the composables this plugin calls.
+const plugin: Plugin = defineNuxtPlugin((nuxt: any) => {
   if (typeof document === 'undefined' || typeof window === 'undefined')
     return
 
   try {
     if (window.__NUXT_DEVTOOLS_DISABLE__ || window.parent?.__NUXT_DEVTOOLS_DISABLE__)
       return
-
-    if (parent && window.self !== parent) {
-      if (parent.__NUXT_DEVTOOLS_VIEW__ || parent.document.querySelector('#nuxt-devtools-container'))
-        return
-    }
   }
   catch (e) {
     console.error('Nuxt DevTools: Failed to check parent window')
@@ -74,3 +71,5 @@ export default defineNuxtPlugin((nuxt: any) => {
       )
     })
 })
+
+export default plugin

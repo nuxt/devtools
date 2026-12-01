@@ -1,6 +1,6 @@
 {
   "name": "empty",
-  "version": "3.0.0",
+  "version": "4.2.2",
   "private": true,
   "main": "nuxt.config.ts",
   "files": [
@@ -11,10 +11,10 @@
     "public"
   ],
   "scripts": {
-    "build": "nuxt build",
-    "dev": "nuxt dev",
-    "generate": "nuxt generate",
-    "preview": "nuxt preview"
+    "play:build": "nuxt build",
+    "play:dev": "nuxt dev",
+    "play:generate": "nuxt generate",
+    "play:preview": "nuxt preview"
   },
   "devDependencies": {
     "@types/node": "catalog:types",

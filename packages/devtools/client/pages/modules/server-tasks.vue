@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { ServerTaskInfo } from '~/../../src/types'
-import { definePageMeta } from '#imports'
 import Fuse from 'fuse.js'
 import { computed, ref } from 'vue'
+import { definePageMeta } from '#imports'
 import ServerTaskListItem from '~/components/ServerTaskListItem.vue'
 import { ServerRouteTabIcons } from '~/composables/constants'
 import { useServerTasks } from '~/composables/state'
@@ -121,7 +121,7 @@ const filterByCollection = computed(() => {
     const taskParts = item.name.split(':')
     const collectionNames = taskParts.concat()
 
-    if (collectionNames.length > 0 && collectionNames[collectionNames.length - 1]?.includes('.'))
+    if (collectionNames.length > 0 && collectionNames.at(-1)?.includes('.'))
       collectionNames.pop()
 
     collectionNames.forEach((collectionName) => {
@@ -138,7 +138,9 @@ const filterByCollection = computed(() => {
 })
 
 function toggleView() {
-  view.value = view.value === 'tree' ? 'list' : 'tree'
+  view.value = view.value === 'tree'
+    ? 'list'
+    : 'tree'
 }
 </script>
 

@@ -1,28 +1,33 @@
-import type { AsyncDataOptions } from '#app'
 import type { Component } from 'nuxt/schema'
 import type { Ref } from 'vue'
-import type { ComponentRelationship, ComponentWithRelationships, NormalizedHeadTag, SocialPreviewCard, SocialPreviewResolved } from '~/../src/types'
+import type { AsyncDataOptions } from '#app'
+import type { ComponentRelationship, ComponentWithRelationships } from '~/../src/types'
+import { useSessionStorage } from '@vueuse/core'
+import { relative } from 'pathe'
+import { triggerRef } from 'vue'
 import { useAsyncData } from '#app/composables/asyncData'
 import { useNuxtApp } from '#app/nuxt'
 import { useState } from '#imports'
-import { useSessionStorage } from '@vueuse/core'
-import { relative } from 'pathe'
-import { isRef, triggerRef } from 'vue'
 import { useClient } from './client'
 import { useServerConfig } from './state'
 
+const NODE_MODULES_RE = /[/\\]node_modules[/\\]/
+const PACKAGE_NAME_RE = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
+const BACKSLASH_RE = /\\/g
+const NODE_MODULES_PATH_RE = /.*\/node_modules\/(.*)$/
+
 export function isNodeModulePath(path: string) {
-  return !!path.match(/[/\\]node_modules[/\\]/) || isPackageName(path)
+  return !!path.match(NODE_MODULES_RE) || isPackageName(path)
 }
 
 export function isPackageName(name: string) {
-  return name[0] === '#' || !!name.match(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/)
+  return name[0] === '#' || !!name.match(PACKAGE_NAME_RE)
 }
 
 export function getModuleNameFromPath(path: string) {
   if (isPackageName(path))
     return path
-  const match = path.replace(/\\/g, '/').match(/.*\/node_modules\/(.*)$/)?.[1]
+  const match = path.replace(BACKSLASH_RE, '/').match(NODE_MODULES_PATH_RE)?.[1]
   if (!match)
     return undefined
   if (match.startsWith('@'))
@@ -31,20 +36,33 @@ export function getModuleNameFromPath(path: string) {
 }
 
 function getModuleSubpathFromPath(path: string) {
-  const match = path.match(/.*\/node_modules\/(.*)$/)?.[1]
+  const match = path.match(NODE_MODULES_PATH_RE)?.[1]
   if (!match)
     return undefined
   return match
 }
 
+/**
+ * The `nuxt` package name itself, as it appears in `node_modules` / package
+ * names. Aliased installs (`"nuxt": "npm:nuxt-nightly@5x"`, the older
+ * `nuxt-edge` pre-release channel, ...) physically install under a different
+ * package name, so anything that special-cases "is this Nuxt's own code"
+ * needs to check all of them, not just the literal `'nuxt'` string.
+ */
+export const NUXT_PACKAGE_NAMES = new Set(['nuxt', 'nuxt-nightly', 'nuxt-edge'])
+
+export function isNuxtPackageName(name: string | undefined) {
+  return !!name && NUXT_PACKAGE_NAMES.has(name)
+}
+
 export function isBuiltInModule(name: string | undefined) {
   if (!name)
     return
-  return ['nuxt', '#app', '#head', 'vue'].includes(name)
+  return isNuxtPackageName(name) || ['#app', '#head', 'vue'].includes(name)
 }
 
 export function parseReadablePath(path: string, root: string) {
-  path = path.replace(/\\/g, '/')
+  path = path.replace(BACKSLASH_RE, '/')
   if (isPackageName(path)) {
     return {
       moduleName: path,
@@ -75,12 +93,14 @@ export function parseReadablePath(path: string, root: string) {
 
 export function useAsyncState<T>(key: string, fn: () => Promise<T>, options?: AsyncDataOptions<T>) {
   const nuxt = useNuxtApp()
-
-  const unique = nuxt.payload.unique = nuxt.payload.unique || {} as any
-  if (!unique[key])
-    unique[key] = useAsyncData(key, fn, options)
-
-  return unique[key].data as Ref<T | null>
+  const { data } = useAsyncData(key, fn, {
+    ...options,
+    // Custom getCachedData serves two purposes:
+    // 1. Returns previously fetched data from payload.data on remount, so pages render instantly
+    // 2. Prevents Nuxt's purgeCachedData from clearing data when the last consumer unmounts
+    getCachedData: key => nuxt.payload.data[key] as T,
+  })
+  return data as Ref<T | null>
 }
 
 export function getIsMacOS() {
@@ -100,28 +120,6 @@ const requestMethodClass: Record<string, string> = {
 
 export function getRequestMethodClass(method: string) {
   return requestMethodClass[method.toLowerCase()] || requestMethodClass.default
-}
-
-export function getSocialPreviewCard(
-  rawTags: NormalizedHeadTag[],
-  tags: SocialPreviewCard,
-): SocialPreviewResolved {
-  const resolvedTags: { [key: string]: string | undefined } = {}
-
-  for (const [key, value] of Object.entries(tags)) {
-    for (const tag of value) {
-      const tagValue = rawTags.find(item => item.tag === tag.tag && (tag.name ? item.name === tag.name : true))?.value
-      if (tagValue) {
-        resolvedTags[key] = tagValue
-        break
-      }
-    }
-  }
-
-  return {
-    url: window.location.host,
-    ...resolvedTags,
-  }
 }
 
 export function formatDuration(ms: number | string) {
@@ -160,10 +158,6 @@ export function getComponentRelationships(component: Component, relationships?: 
   }
 }
 
-export function pluralizeByCount(count: number, singular: string, plural = `${singular}s`) {
-  return `${count} ${count <= 1 ? singular : plural}`
-}
-
 export function refreshData() {
   const client = useClient()
   const nuxt = useNuxtApp()
@@ -175,27 +169,6 @@ export function refreshData() {
 
 export function reloadPage() {
   location.reload()
-}
-
-export function jsonStringifyCircular(params: any) {
-  const seen: any[] = []
-  const result = JSON.stringify(params, (key, value) => {
-    if (typeof value === 'function')
-      return value.toString()
-    if (isRef(value))
-      value = value.value
-    if (typeof value === 'object' && value !== null) {
-      if (key === 'devServer') // TODO: do this better
-        return undefined
-      const index = seen.indexOf(value)
-      if (index >= 0)
-        // return structuredClone(seen[index])
-        return `<Circular #${index}>`
-      seen.push(value)
-    }
-    return value
-  })
-  return result
 }
 
 export function useNuxtCompatibilityVersion() {

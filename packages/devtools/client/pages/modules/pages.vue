@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { definePageMeta } from '#imports'
 import { computed, onMounted, ref } from 'vue'
+import { definePageMeta } from '#imports'
 import { useClient, useClientRoute, useClientRouter } from '~/composables/client'
 import { useLayouts, useMergedRouteList, useServerApp, useServerConfig } from '~/composables/state'
 import { useNuxtCompatibilityVersion } from '~/composables/utils'
@@ -63,7 +63,9 @@ function navigateToRoute(path: string) {
 
 const compatibilityVersion = useNuxtCompatibilityVersion()
 
-const pagesPath = computed(() => `./${compatibilityVersion === 4 ? 'app/' : ''}pages/index.vue`)
+const pagesPath = computed(() => `./${compatibilityVersion === 4
+  ? 'app/'
+  : ''}pages/index.vue`)
 </script>
 
 <template>
@@ -181,7 +183,7 @@ const pagesPath = computed(() => `./${compatibilityVersion === 4 ? 'app/' : ''}p
       {
         label: 'Enable Routing',
         async handle() {
-          return rpc.runWizard(await ensureDevAuthToken(), 'enablePages')
+          return rpc.enablePages()
         },
       },
     ]"

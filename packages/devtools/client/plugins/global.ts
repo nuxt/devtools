@@ -1,5 +1,6 @@
-import { defineNuxtPlugin, useRouter } from '#imports'
+import type { NuxtDevtoolsHostClient } from '@nuxt/devtools-kit/types'
 import { triggerRef } from 'vue'
+import { defineNuxtPlugin, useRouter } from '#imports'
 import { useClient } from '../composables/client'
 import { rpc } from '../composables/rpc'
 
@@ -16,26 +17,36 @@ export default defineNuxtPlugin(() => {
     rpc.openInEditor(path)
   }
 
-  Object.defineProperty(window, '__NUXT_DEVTOOLS_VIEW__', {
-    value: {
-      setClient(_client) {
-        if (client.value === _client)
-          return
+  function setupClient(_client: NuxtDevtoolsHostClient) {
+    if (client.value === _client)
+      return
 
-        client.value = _client
+    client.value = _client
 
-        _client.hooks.hook('host:update:reactivity', onUpdateReactivity)
-        _client.hooks.hook('host:inspector:click', onInspectorClick)
-        _client.hooks.hook('host:action:reload', () => location.reload())
-        _client.hooks.hook('host:action:navigate', (path: string) => router.push(path))
+    _client.hooks.hook('host:update:reactivity', onUpdateReactivity)
+    _client.hooks.hook('host:inspector:click', onInspectorClick)
+    _client.hooks.hook('host:action:reload', () => location.reload())
+    _client.hooks.hook('host:action:navigate', (path: string) => router.push(path))
 
-        // eslint-disable-next-line no-console
-        console.log('[nuxt-devtools] Client connected', _client)
-      },
-    } as typeof window['__NUXT_DEVTOOLS_VIEW__'],
-    enumerable: false,
-    configurable: true,
-  })
+    // eslint-disable-next-line no-console
+    console.log('[nuxt-devtools] Client connected', _client)
+  }
+
+  function connectParent() {
+    try {
+      if (window.parent === window)
+        return
+      if (window.parent?.__NUXT_DEVTOOLS_HOST__) {
+        setupClient(window.parent.__NUXT_DEVTOOLS_HOST__)
+      }
+    }
+    catch (error) {
+      console.error('[nuxt-devtools] Failed to connect parent', error)
+    }
+  }
+
+  connectParent()
+  setTimeout(connectParent, 1000)
 
   router.afterEach(() => {
     const path = router.currentRoute.value?.path

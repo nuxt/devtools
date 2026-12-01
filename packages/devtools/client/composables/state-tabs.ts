@@ -1,8 +1,8 @@
-import type { ComputedRef, MaybeRef } from 'vue'
-import type { CategorizedTabs, ModuleBuiltinTab, ModuleCustomTab, RouteInfo, TabCategory } from '../../src/types'
-import { useRouter } from '#app/composables/router'
+import type { ModuleBuiltinTab, ModuleCustomTab, RouteInfo, TabCategory } from '../../src/types'
 import { objectPick } from '@antfu/utils'
-import { computed, toValue, unref } from 'vue'
+import { computed, toValue } from 'vue'
+import { useRouter } from '#app/composables/router'
+import { i18n } from '../i18n'
 import { useClientRouter } from './client'
 import { useCustomTabs, useServerPages } from './state'
 import { useDevToolsOptions } from './storage-options'
@@ -18,10 +18,16 @@ export function useAllTabs() {
       .filter(route => !route.meta.experimental || (route.meta.experimental && settings.showExperimentalFeatures.value))
       .sort((a, b) => (a.meta.order as number || 100) - (b.meta.order as number || 100))
       .map((i): ModuleBuiltinTab => {
+        const name = i.name as string
         return {
-          name: i.name as string,
+          name,
           path: i.path,
+          defaultOrder: i.meta.order as number | undefined,
           ...i.meta,
+          // `meta.title` is the English fallback for routes without a message.
+          title: i18n.global.te(`tabs.${name}`)
+            ? i18n.global.t(`tabs.${name}`)
+            : i.meta.title as string,
         }
       }),
     // <ModuleBuiltinTab>{
@@ -52,44 +58,14 @@ export function useAllTabs() {
 
 function getCategorizedRecord(): Record<TabCategory, (ModuleCustomTab | ModuleBuiltinTab)[]> {
   return {
-    'pinned': [],
-    'app': [],
-    'vue-devtools': [],
-    'analyze': [],
-    'server': [],
-    'modules': [],
-    'documentation': [],
-    'advanced': [],
+    pinned: [],
+    app: [],
+    analyze: [],
+    server: [],
+    modules: [],
+    documentation: [],
+    advanced: [],
   }
-}
-
-export function getCategorizedTabs(tabs: MaybeRef<(ModuleCustomTab | ModuleBuiltinTab)[]>): ComputedRef<CategorizedTabs> {
-  const {
-    pinnedTabs,
-  } = useDevToolsOptions('ui')
-
-  return computed(() => {
-    const categories = getCategorizedRecord()
-    for (const tab of unref(tabs)) {
-      let category = (tab.category || 'app')
-      if (pinnedTabs.value.includes(tab.name))
-        category = 'pinned'
-      if (!categories[category])
-        console.warn(`Unknown tab category: ${category}`)
-      else
-        categories[category].push(tab)
-    }
-
-    for (const key of Object.keys(categories)) {
-      if (categories[key as TabCategory].length === 0)
-        delete categories[key as TabCategory]
-    }
-
-    if (categories.pinned?.length)
-      categories.pinned.sort((a, b) => pinnedTabs.value.indexOf(a.name) - pinnedTabs.value.indexOf(b.name))
-
-    return Object.entries(categories) as CategorizedTabs
-  })
 }
 
 export function useEnabledTabs() {
@@ -120,7 +96,13 @@ export function useAllRoutes() {
   const serverPages = useServerPages()
   return computed((): RouteInfo[] => {
     return (router.value?.getRoutes() || [])
-      .map(i => objectPick(i, ['path', 'name', 'meta', 'props', 'children']))
+      .map(i => objectPick(i, [
+        'path',
+        'name',
+        'meta',
+        'props',
+        'children',
+      ]))
       .map((i) => {
         return {
           ...serverPages.value?.find(j => j.name && j.name === i.name),

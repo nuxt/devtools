@@ -1,0 +1,20 @@
+{
+  "name": "playgrounds-ecosystem-nuxt5",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "setup": "node ../scripts/pack-local.mjs && pnpm install --no-frozen-lockfile",
+    "dev": "nuxi dev",
+    "build": "nuxi build",
+    "typecheck": "nuxi typecheck"
+  },
+  "dependencies": {
+    "@nuxt/devtools": "file:.tarballs/nuxt-devtools.tgz",
+    "@nuxt/devtools-assets": "file:.tarballs/nuxt-devtools-assets.tgz",
+    "@nuxt/devtools-onboard": "file:.tarballs/nuxt-devtools-onboard.tgz"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.1",
+    "nuxt": "npm:nuxt-nightly@5x"
+  }
+}

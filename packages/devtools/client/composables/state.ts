@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 import type { HookInfo, RouteInfo } from '../../src/types'
-import { useFetch } from '#app/composables/fetch'
 import { objectPick } from '@antfu/utils'
+import { $fetch } from 'ofetch'
 import { computed } from 'vue'
 import { useClientRouter } from './client'
 import { rpc } from './rpc'
@@ -31,10 +31,6 @@ export function useAutoImports() {
   return useAsyncState('getAutoImports', () => rpc.getAutoImports())
 }
 
-export function useStaticAssets() {
-  return useAsyncState('getStaticAssets', () => rpc.getStaticAssets())
-}
-
 export function useServerConfig() {
   return useAsyncState('getServerConfig', () => rpc.getServerConfig())
 }
@@ -59,10 +55,6 @@ export function useCustomTabs() {
   return useAsyncState('getCustomTabs', () => rpc.getCustomTabs())
 }
 
-export function useTerminals() {
-  return useAsyncState('getTerminals', () => rpc.getTerminals())
-}
-
 export function useAnalyzeBuildInfo() {
   return useAsyncState('getAnalyzeBuildInfo', () => rpc.getAnalyzeBuildInfo())
 }
@@ -81,12 +73,12 @@ export interface VfsFile {
 }
 
 export function useVirtualFiles() {
-  const { data } = useFetch<VfsData>('/_vfs.json', {
-    key: 'vfs-list',
+  // Nitro v3 only serves `/_vfs/**`; the Accept header selects JSON on both Nitro v2 and v3
+  return useAsyncState('vfs-list', () => $fetch<VfsData>('/_vfs/', {
     baseURL: '/',
+    headers: { accept: 'application/json' },
     responseType: 'json',
-  })
-  return data
+  }))
 }
 
 export function useMergedRouteList() {
@@ -95,7 +87,13 @@ export function useMergedRouteList() {
 
   return computed((): RouteInfo[] => {
     return (router.value?.getRoutes() || [])
-      .map(i => objectPick(i, ['path', 'name', 'meta', 'props', 'children']))
+      .map(i => objectPick(i, [
+        'path',
+        'name',
+        'meta',
+        'props',
+        'children',
+      ]))
       .map((i) => {
         return {
           ...serverPages.value?.find(j => j.name && j.name === i.name),

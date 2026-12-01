@@ -1,18 +1,15 @@
 <script setup lang="ts">
-import { useRouter } from '#app/composables/router'
-import { definePageMeta } from '#imports'
 import { computed } from 'vue'
+import { definePageMeta } from '#imports'
 import { useClient } from '~/composables/client'
 import { useAutoImports, useServerConfig } from '~/composables/state'
 import { useComponents } from '~/composables/state-components'
 import { useInstalledModules } from '~/composables/state-modules'
 import { useAllRoutes } from '~/composables/state-tabs'
-import { isFirstVisit } from '~/composables/storage'
 import { getIsMacOS } from '~/composables/utils'
 import { version } from '../../../package.json'
 import { showConnectionWarning } from '../../composables/client'
-import { ensureDevAuthToken } from '../../composables/dev-auth'
-import { formatDuration, pluralizeByCount } from '../../composables/utils'
+import { formatDuration } from '../../composables/utils'
 
 definePageMeta({
   icon: 'carbon-information',
@@ -28,24 +25,14 @@ const installedModules = useInstalledModules()
 const routes = useAllRoutes()
 const isMacOS = getIsMacOS()
 
-const router = useRouter()
-function goIntro() {
-  isFirstVisit.value = true
-  router.push('/')
-}
-
 const vueVersion = computed(() => client.value?.nuxt.vueApp.version)
 const metricsLoading = computed(() => client.value?.metrics.loading())
-
-function authorize() {
-  ensureDevAuthToken()
-}
 </script>
 
 <template>
   <NPanelGrids h-screen w-full flex>
     <div v-if="!config">
-      Loading...
+      {{ $t('common.loading') }}
     </div>
     <div v-else flex="~ col gap2" ma h-full max-w-300 w-full p5 px5 md:px20>
       <div flex-auto />
@@ -54,17 +41,17 @@ function authorize() {
       <div flex="~ col" mt-5 items-center md:mt-20>
         <NuxtLink
           flex="~" mt--10 items-center justify-center
-          to="https://devtools.nuxt.com/" target="_blank"
+          to="https://nuxt.com/modules/devtools" target="_blank"
         >
           <NuxtLogo h-10 />
         </NuxtLink>
-        <button mb6 mt3 text-center text-sm flex="~ gap-1 wrap" @click="goIntro">
+        <div mb6 mt3 text-center text-sm flex="~ gap-1 wrap">
           <span op40>
             Nuxt DevTools
           </span>
           <code op40>v{{ version }}</code>
           <NpmVersionCheck package-name="@nuxt/devtools" :options="{ dev: true }" :show-version="false" />
-        </button>
+        </div>
       </div>
       <!-- Main Grid -->
       <div flex="~ gap2 wrap">
@@ -82,50 +69,50 @@ function authorize() {
             to="/modules/pages"
           >
             <div carbon-tree-view-alt text-3xl />
-            <div>{{ pluralizeByCount(routes.length, 'page') }}</div>
+            <div>{{ $t('overview.pages', routes.length) }}</div>
           </NuxtLink>
           <NuxtLink v-if="config" min-w-40 theme-card-lime p4 flex="~ col auto" to="/modules/components">
             <div i-carbon-assembly-cluster text-3xl />
-            <div>{{ pluralizeByCount(components.length, 'component') }}</div>
+            <div>{{ $t('overview.components', components.length) }}</div>
           </NuxtLink>
           <NuxtLink v-if="config && autoImports" min-w-40 theme-card-yellow p4 flex="~ col auto" to="/modules/imports">
             <div carbon-function text-3xl />
-            <div>{{ pluralizeByCount(autoImports.imports.length, 'import') }}</div>
+            <div>{{ $t('overview.imports', autoImports.imports.length) }}</div>
           </NuxtLink>
           <NuxtLink v-if="config" min-w-40 theme-card-purple p4 flex="~ col auto" to="/modules/modules">
             <div carbon-3d-mpr-toggle text-3xl />
-            <div>{{ pluralizeByCount(installedModules.length, 'module') }}</div>
+            <div>{{ $t('overview.modules', installedModules.length) }}</div>
           </NuxtLink>
           <NuxtLink v-if="config" min-w-40 theme-card-teal p4 flex="~ col auto" to="/modules/plugins">
             <div carbon-plug text-3xl />
-            <div>{{ pluralizeByCount(config.plugins.length, 'plugin') }}</div>
+            <div>{{ $t('overview.plugins', config.plugins.length) }}</div>
           </NuxtLink>
           <div v-if="metricsLoading" pointer-events-none min-w-40 theme-card-lime p4 flex="~ auto gap-6">
             <div i-carbon-time-plot flex-none text-3xl />
             <div grid="~ cols-[auto_auto] gap-x-5 items-center">
               <template v-if="metricsLoading.ssrStart">
                 <div text-sm>
-                  SSR to full load
+                  {{ $t('overview.ssrToFullLoad') }}
                 </div>
                 <div text-right>
                   {{ formatDuration(metricsLoading.appLoad! - metricsLoading.ssrStart!) }}
                 </div>
               </template>
               <div text-sm>
-                Page load
+                {{ $t('overview.pageLoad') }}
               </div>
               <div text-right>
                 {{ formatDuration(metricsLoading.appLoad! - metricsLoading.appInit!) }}
               </div>
               <div text-sm>
-                Navigation
+                {{ $t('overview.navigation') }}
               </div>
               <div text-right>
                 {{ formatDuration(metricsLoading.pageEnd! - metricsLoading.pageStart!) }}
               </div>
               <template v-if="metricsLoading.hmrStart">
                 <div text-sm>
-                  HMR
+                  {{ $t('overview.hmr') }}
                 </div>
                 <div text-right>
                   {{ formatDuration(metricsLoading.hmrEnd! - metricsLoading.hmrStart!) }}
@@ -137,13 +124,8 @@ function authorize() {
       </div>
       <div flex="~ col gap2">
         <NTip v-if="showConnectionWarning" n="yellow5" icon="carbon-unlink" justify-center>
-          Not connected to the client app, showing server-side data only. Use the embedded mode for full features.
+          {{ $t('overview.notConnected') }}
         </NTip>
-        <button title="Authorize" @click="authorize">
-          <NTip v-if="!isDevAuthed" n="orange5" icon="i-carbon-locked" justify-center>
-            Access from an untrusted browser, some features are limited. Click to authorize now.
-          </NTip>
-        </button>
       </div>
       <div flex="~ gap-6 wrap" mt-5 items-center justify-center>
         <a
@@ -151,32 +133,32 @@ function authorize() {
           transition
         >
           <div i-carbon-star />
-          Star on GitHub
+          {{ $t('overview.starOnGitHub') }}
         </a>
         <a
           href="https://github.com/nuxt/devtools/discussions/29" target="_blank" flex="~ gap1" items-center op50
           hover="op100 text-yellow" transition
         >
           <div i-carbon-data-enrichment />
-          Ideas & Suggestions
+          {{ $t('overview.ideas') }}
         </a>
         <a
           href="https://github.com/nuxt/devtools/discussions/31" target="_blank" flex="~ gap1" items-center op50
           hover="op100 text-lime" transition
         >
           <div i-carbon-plan />
-          Project Roadmap
+          {{ $t('overview.roadmap') }}
         </a>
         <a
           href="https://github.com/nuxt/devtools/issues" target="_blank" flex="~ gap1" items-center op50
           hover="op100 text-rose" transition
         >
           <div i-carbon-debug />
-          Bug Reports
+          {{ $t('overview.bugReports') }}
         </a>
         <NuxtLink to="/settings" flex="~ gap1" inline-block items-center op50 hover:op80>
           <div i-carbon-settings-adjust />
-          Settings
+          {{ $t('common.settings') }}
         </NuxtLink>
       </div>
       <div flex-auto />
@@ -201,7 +183,7 @@ function authorize() {
             </NButton>
           </template>
           <div flex-auto />
-          Open Command Palette
+          {{ $t('overview.openCommandPalette') }}
         </div>
         <div flex="~ gap-1" items-center>
           <template v-if="isMacOS">
@@ -231,7 +213,7 @@ function authorize() {
             </NButton>
           </template>
           <div flex-auto />
-          <div>Toggle DevTools</div>
+          <div>{{ $t('overview.toggleDevTools') }}</div>
         </div>
       </div>
     </div>

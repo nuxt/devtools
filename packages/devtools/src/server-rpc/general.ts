@@ -1,30 +1,29 @@
-import type { ModuleOptions, NuxtLayout } from '@nuxt/schema'
-import type { Component, NuxtApp, NuxtPage } from 'nuxt/schema'
-import type { Import, Unimport } from 'unimport'
-import type { AutoImportsWithMetadata, HookInfo, NuxtDevtoolsServerContext, ServerDebugContext, ServerFunctions } from '../types'
+import type { NuxtLayout } from '@nuxt/schema'
+import type { Component, NuxtApp, NuxtOptions, NuxtPage } from 'nuxt/schema'
+import type { Unimport } from 'unimport'
+import type { AutoImportsWithMetadata, HookInfo, ModuleOptions, NuxtDevtoolsServerContext, ServerDebugContext, ServerFunctions } from '../types'
 import { existsSync } from 'node:fs'
+import fs from 'node:fs/promises'
 import { logger } from '@nuxt/kit'
-import { colors } from 'consola/utils'
 import destr from 'destr'
-import { resolve } from 'pathe'
+import { dirname, join, resolve } from 'pathe'
 import { snakeCase } from 'scule'
-
-import { resolveBuiltinPresets } from 'unimport'
-import { getDevAuthToken } from '../dev-auth'
 import { setupHooksDebug } from '../runtime/shared/hooks'
 import { toJsLiteral } from '../utils/serialize-js-literal'
 import { getOptions } from './options'
+
+const ABSOLUTE_PATH_RE = /^[a-z]:|^\//i
+// eslint-disable-next-line regexp/no-super-linear-backtracking
+const FILE_LINE_COL_RE = /^(.*?)(:[:\d]*)$/
+const NUXT_WELCOME_RE = /<NuxtWelcome\s*\/>/
 
 export function setupGeneralRPC({
   nuxt,
   options,
   refresh,
-  ensureDevAuthToken,
   openInEditorHooks,
 }: NuxtDevtoolsServerContext) {
   const components: Component[] = []
-  const imports: Import[] = []
-  const importPresets: Import[] = []
   let importDirs: string[] = []
   const serverPages: NuxtPage[] = []
   let serverApp: NuxtApp | undefined
@@ -41,9 +40,7 @@ export function setupGeneralRPC({
     components.sort((a, b) => a.pascalName.localeCompare(b.pascalName))
     refresh('getComponents')
   })
-  nuxt.hook('imports:extend', (v) => {
-    imports.length = 0
-    imports.push(...v)
+  nuxt.hook('imports:extend', () => {
     refresh('getAutoImports')
   })
   nuxt.hook('pages:extend', (v) => {
@@ -57,21 +54,15 @@ export function setupGeneralRPC({
       page.children?.forEach(searchChildren)
     }
     v.forEach(searchChildren)
-    serverPages.push(...Array.from(pagesSet).sort((a, b) => a.path.localeCompare(b.path)))
+    serverPages.push(...[...pagesSet].toSorted((a: NuxtPage, b: NuxtPage) => a.path.localeCompare(b.path)))
 
     refresh('getServerPages')
   })
   nuxt.hook('app:resolve', (app) => {
     serverApp = app
   })
-  nuxt.hook('imports:sources', async (v) => {
-    const result = (await resolveBuiltinPresets(v)).flat()
-    importPresets.length = 0
-    importPresets.push(...result)
-    refresh('getAutoImports')
-  })
-  nuxt.hook('imports:context', (_unimport: Unimport) => {
-    unimport = _unimport
+  nuxt.hook('imports:context', (_unimport: any) => {
+    unimport = _unimport as Unimport
   })
   nuxt.hook('imports:dirs', (dirs) => {
     importDirs = dirs
@@ -81,8 +72,8 @@ export function setupGeneralRPC({
   })
 
   return {
-    getServerConfig() {
-      return nuxt.options
+    getServerConfig(): NuxtOptions {
+      return nuxt.options as unknown as NuxtOptions
     },
     async getServerDebugContext() {
       if (!nuxt._debug)
@@ -136,11 +127,17 @@ export function setupGeneralRPC({
 
       function _applyEnv(obj: any, parentKey = '') {
         for (const key in obj) {
-          const subKey = parentKey ? `${parentKey}_${key}` : key
+          const subKey = parentKey
+            ? `${parentKey}_${key}`
+            : key
           const envValue = _getEnv(subKey)
           if (_isObject(obj[key])) {
-            if (_isObject(envValue))
-              obj[key] = { ...obj[key], ...(envValue as any) }
+            if (_isObject(envValue)) {
+              obj[key] = {
+                ...obj[key],
+                ...(envValue as any),
+              }
+            }
 
             _applyEnv(obj[key], subKey)
           }
@@ -170,12 +167,10 @@ export function setupGeneralRPC({
     getServerPages(): NuxtPage[] {
       return serverPages
     },
-    getAutoImports(): AutoImportsWithMetadata {
+    async getAutoImports(): Promise<AutoImportsWithMetadata> {
       return {
-        imports: [
-          ...imports,
-          ...importPresets,
-        ],
+        // presets, config `imports` and scanned dirs, as Nuxt resolves them
+        imports: await unimport?.getImports() ?? [],
         metadata: unimport?.getMetadata(),
         dirs: importDirs,
       }
@@ -187,28 +182,34 @@ export function setupGeneralRPC({
       return Object.values(serverHooks)
     },
     async openInEditor(input: string): Promise<boolean> {
-      if (input.startsWith('./') || !input.match(/^[a-z]:|^\//i))
-        input = resolve(process.cwd(), input)
+      const isRelative = input.startsWith('./') || !ABSOLUTE_PATH_RE.test(input)
 
       // separate line and column syntax
-      // eslint-disable-next-line regexp/no-super-linear-backtracking
-      const match = input.match(/^(.*?)(:[:\d]*)$/)
+      const match = input.match(FILE_LINE_COL_RE)
       let suffix = ''
       if (match) {
         input = match[1]!
         suffix = match[2]!
       }
 
+      const candidates = isRelative
+        ? [
+            ...new Set([
+              process.cwd(),
+              nuxt.options.rootDir,
+              nuxt.options.workspaceDir,
+            ].filter(Boolean)),
+          ]
+            .map(dir => resolve(dir, input))
+        : [input]
+
       // search for existing path
-      const path = [
-        input,
-        `${input}.js`,
-        `${input}.mjs`,
-        `${input}.ts`,
-      ].find(i => existsSync(i))
+      const path = candidates
+        .flatMap(i => [i, `${i}.js`, `${i}.mjs`, `${i}.ts`])
+        .find(i => existsSync(i))
 
       if (!path) {
-        console.error('File not found:', input)
+        console.error('File not found:', candidates[0])
         return false
       }
 
@@ -221,7 +222,9 @@ export function setupGeneralRPC({
         let editor = getOptions()?.behavior.openInEditor ?? undefined
         if (editor === 'auto')
           editor = undefined
-        await import('launch-editor').then(r => (r.default || r)(path + suffix, editor))
+        else if (editor === 'sublime')
+          editor = 'subl'
+        await import('devframe/utils/launch-editor').then(r => r.launchEditor(path + suffix, editor))
         return true
       }
       catch (e) {
@@ -229,45 +232,48 @@ export function setupGeneralRPC({
         return false
       }
     },
-    async restartNuxt(token: string, hard = true) {
-      await ensureDevAuthToken(token)
+    async enablePages() {
+      const baseDir = nuxt.options.future.compatibilityVersion === 4
+        ? nuxt.options.dir.app
+        : nuxt.options.srcDir
+      const pathApp = join(baseDir, 'app.vue')
+      const pathPageIndex = join(baseDir, 'pages/index.vue')
+
+      if (existsSync(pathPageIndex)) {
+        logger.warn('pages/index.vue already exists, skipping')
+        return
+      }
+
+      const pagesIndexTemplate = `<script setup lang="ts">\nconst route = useRoute()\n</script>\n\n<template>\n  <div>\n    <h1>Nuxt Routing set up successfully!</h1>\n    <p>Current route: {{ route.path }}</p>\n    <a href="https://nuxt.com/docs/getting-started/routing" target="_blank">Learn more about Nuxt Routing</a>\n  </div>\n</template>\n`
+
+      await fs.mkdir(dirname(pathPageIndex), { recursive: true })
+      await fs.writeFile(pathPageIndex, pagesIndexTemplate, 'utf-8')
+
+      let appContent = existsSync(pathApp)
+        ? await fs.readFile(pathApp, 'utf-8')
+        : undefined
+
+      if (appContent && !appContent.includes('<NuxtPage')) {
+        appContent = appContent
+          .replace('</template>', '  <NuxtPage />\n</template>')
+          .replace(NUXT_WELCOME_RE, '')
+        await fs.writeFile(pathApp, appContent, 'utf-8')
+      }
+
+      logger.success('Routing creation completed')
+    },
+    async restartNuxt(hard = true) {
       logger.info('Restarting Nuxt...')
       return nuxt.callHook('restart', { hard })
     },
-    async requestForAuth(info, origin?) {
-      if (options.disableAuthorization)
-        return
-
-      const token = await getDevAuthToken()
-
-      origin ||= `${nuxt.options.devServer.https ? 'https' : 'http'}://${nuxt.options.devServer.host === '::' ? 'localhost' : (nuxt.options.devServer.host || 'localhost')}:${nuxt.options.devServer.port}`
-
-      const ROUTE_AUTH = `${nuxt.options.app.baseURL || '/'}/__nuxt_devtools__/auth`.replace(/\/+/g, '/')
-
-      const message = [
-        `A browser is requesting permissions of ${colors.bold(colors.yellow('writing files and running commands'))} from the DevTools UI.`,
-        colors.bold(info || 'Unknown'),
-        '',
-        'Please open the following URL in the browser:',
-        colors.bold(colors.green(`${origin}${ROUTE_AUTH}?token=${token}`)),
-        '',
-        'Or manually copy and paste the following token:',
-        colors.bold(colors.cyan(token)),
-      ]
-
-      logger.box({
-        message: message.join('\n'),
-        title: colors.bold(colors.yellow(' Permission Request ')),
-        style: {
-          borderColor: 'yellow',
-          borderStyle: 'rounded',
-        },
-      })
+    /** @deprecated Auth is now handled by Vite DevTools */
+    async requestForAuth() {
+      logger.warn('[nuxt-devtools] `requestForAuth` is deprecated. Auth is now handled by Vite DevTools.')
     },
-    async verifyAuthToken(token: string) {
-      if (options.disableAuthorization)
-        return true
-      return token === await getDevAuthToken()
+    /** @deprecated Auth is now handled by Vite DevTools */
+    async verifyAuthToken() {
+      logger.warn('[nuxt-devtools] `verifyAuthToken` is deprecated. Auth is now handled by Vite DevTools.')
+      return true
     },
   } satisfies Partial<ServerFunctions>
 }

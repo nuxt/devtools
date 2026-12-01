@@ -10,14 +10,34 @@ on:
   #     - main
 
 jobs:
-  ci:
-    permissions:
-      id-token: write
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: latest
+          cache: pnpm
+      - run: npm install -g corepack@latest
+      - run: corepack enable
+      - run: pnpm install
+      - run: pnpm build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build-dist
+          path: packages/*/dist
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: latest
           cache: pnpm
@@ -25,8 +45,50 @@ jobs:
       - run: corepack enable
       - run: pnpm install
       - run: pnpm lint
-      - run: pnpm build
+
+  typecheck:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: latest
+          cache: pnpm
+      - run: npm install -g corepack@latest
+      - run: corepack enable
+      - run: pnpm install
+      - uses: actions/download-artifact@v8
+        with:
+          name: build-dist
+          path: packages
+      - run: pnpm -C packages/devtools run dev:prepare
       - run: pnpm typecheck
+
+  release-nightly:
+    needs:
+      - lint
+      - typecheck
+    if: github.event_name == 'push' && !contains(github.event.head_commit.message,
+      '[skip-release]')
+    permissions:
+      id-token: write
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: latest
+          cache: pnpm
+      - run: npm install -g corepack@latest
+      - run: corepack enable
+      - run: pnpm install
       - name: Release Nightly
-        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip-release]')
         run: ./scripts/release-nightly.sh

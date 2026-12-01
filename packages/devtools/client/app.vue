@@ -1,26 +1,22 @@
 <script setup lang="ts">
-import { useRoute } from '#app/composables/router'
-import { useHead } from '#imports'
 import { useEventListener, useEyeDropper } from '@vueuse/core'
-import { computed, onMounted, watch, watchEffect } from 'vue'
-import { getColorMode, showConnectionWarning, useClient, useInjectionClient } from '~/composables/client'
-import { devAuthToken, isDevAuthed } from '~/composables/dev-auth'
+import { computed, onMounted, ref, watch, watchEffect } from 'vue'
+import { useHead } from '#imports'
+import { getColorMode, setEmbedderColorMode, showConnectionWarning, useClient, useInjectionClient } from '~/composables/client'
 import { useCopy } from '~/composables/editor'
-import { rpc } from '~/composables/rpc'
+import { setupFrameNav } from '~/composables/frame-nav'
+import { WS_DEBOUNCE_TIME } from '~/composables/rpc'
 import { registerCommands } from '~/composables/state-commands'
-import { splitScreenAvailable, splitScreenEnabled } from '~/composables/storage'
+import { i18n } from '~/i18n'
+import { wsConnectedOnce } from './composables/rpc'
 import { useSchemaInput } from './composables/state-schema'
 import { useDevToolsOptions } from './composables/storage-options'
 import { setupClientRPC } from './setup/client-rpc'
 
 import 'floating-vue/dist/style.css'
-import '@vue/devtools-applet/style.css'
 import 'vanilla-jsoneditor/themes/jse-theme-dark.css'
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css'
 import './styles/global.css'
-
-if (import.meta.client)
-  import('./setup/unocss-runtime')
 
 useHead({
   title: 'Nuxt DevTools',
@@ -34,26 +30,59 @@ useHead({
     {
       rel: 'icon',
       type: 'image/svg+xml',
-      href: '/nuxt.svg',
+      // Relative: resolves against the document URL, which is always the
+      // client's mount root (the production build uses hash routing).
+      href: './nuxt.svg',
     },
   ],
 })
 setupClientRPC()
 
 const client = useClient()
-const route = useRoute()
 const colorMode = getColorMode()
-const isUtilityView = computed(() => route.path.startsWith('/__') || route.path === '/')
 const waiting = computed(() => !client.value && !showConnectionWarning.value)
+const showDisconnectIndicator = ref(false)
 
+if (wsConnectedOnce.value) {
+  // debounce one time to avoid showing the indicator on first load of the app
+  onConnected()
+}
+else {
+  // watch for connection and show the indicator if it was connected at least once
+  const stop = watch(wsConnectedOnce, (val) => {
+    if (val) {
+      onConnected()
+      stop()
+    }
+  })
+}
+
+function onConnected() {
+  setTimeout(() => {
+    showDisconnectIndicator.value = true
+  }, WS_DEBOUNCE_TIME)
+}
+
+// Mirror the host app's scheme while we are embedded in one, so DevTools matches
+// the app it inspects. Passing `undefined` through (no host) hands control back
+// to the OS preference rather than pinning the last host value.
 watch(
   () => client.value?.app.colorMode.value,
   (mode) => {
-    if (mode)
-      colorMode.value = mode
+    setEmbedderColorMode(mode)
   },
   { immediate: true },
 )
+
+// The resolved scheme is derived, not stored, so applying it to the document is
+// ours to do.
+watchEffect(() => {
+  if (!import.meta.client)
+    return
+  const isDark = colorMode.value === 'dark'
+  document.documentElement.classList.toggle('dark', isDark)
+  document.documentElement.classList.toggle('light', !isDark)
+})
 
 useEventListener('keydown', (e) => {
   if (e.code === 'KeyD' && e.altKey) {
@@ -62,10 +91,15 @@ useEventListener('keydown', (e) => {
   }
 })
 
-const { scale, sidebarExpanded } = useDevToolsOptions('ui')
+const { scale } = useDevToolsOptions('ui')
 const dataSchema = useSchemaInput()
 
 onMounted(async () => {
+  // Nuxt DevTools always renders as the shared-frame anchor inside the Vite
+  // DevTools dock: announce our tabs to the dock and answer soft-navigation
+  // over postMessage.
+  setupFrameNav()
+
   const injectClient = useInjectionClient()
   watchEffect(() => {
     window.__NUXT_DEVTOOLS__ = injectClient.value
@@ -74,52 +108,36 @@ onMounted(async () => {
   watchEffect(() => {
     document.body.style.fontSize = `${scale.value * 15}px`
   })
-
-  if (!isDevAuthed.value) {
-    if (devAuthToken.value) {
-      const result = await rpc.verifyAuthToken(devAuthToken.value)
-      if (result)
-        isDevAuthed.value = true
-    }
-  }
 })
 
 const copy = useCopy()
 const eyeDropper = useEyeDropper({})
 
 registerCommands(() => [
-  ...(splitScreenAvailable.value
-    ? [{
-        id: 'action:split-screen',
-        title: `${splitScreenEnabled.value ? 'Close' : 'Open'} Split Screen`,
-        icon: 'i-carbon-split-screen',
-        action: () => {
-          splitScreenEnabled.value = !splitScreenEnabled.value
-        },
-      }]
-    : []),
   ...(eyeDropper.isSupported.value
-    ? [{
-        id: 'action:eye-dropper',
-        title: 'Color Picker',
-        icon: 'i-carbon-eyedropper',
-        action: async () => {
-          const { sRGBHex } = await eyeDropper.open() || {}
-          if (sRGBHex)
-            copy(sRGBHex)
+    ? [
+        {
+          id: 'action:eye-dropper',
+          title: i18n.global.t('commands.colorPicker'),
+          icon: 'i-carbon-eyedropper',
+          action: async () => {
+            const { sRGBHex } = await eyeDropper.open() || {}
+            if (sRGBHex)
+              copy(sRGBHex)
+          },
         },
-      }]
+      ]
     : []),
   ...[
     {
       id: 'action:refresh-data',
-      title: 'Refresh Data',
+      title: i18n.global.t('commands.refreshData'),
       icon: 'i-carbon-data-backup',
       action: refreshData,
     },
     {
       id: 'action:reload-page',
-      title: 'Reload Page',
+      title: i18n.global.t('commands.reloadPage'),
       icon: 'i-carbon-reset',
       action: reloadPage,
     },
@@ -130,30 +148,23 @@ registerCommands(() => [
 <template>
   <div fixed inset-0 h-screen w-screen font-sans>
     <NuxtLoadingIndicator />
-    <NNotification />
     <NLoading v-if="waiting">
-      Connecting....
+      {{ $t('common.connecting') }}
     </NLoading>
     <div
-      v-else
-      :class="isUtilityView ? 'flex' : sidebarExpanded ? 'grid grid-cols-[250px_1fr]' : 'grid grid-cols-[50px_1fr]'"
+      v-show="!waiting"
+      id="nuxt-devtools-app"
+      class="grid grid-cols-[1fr]"
       h-full h-screen of-hidden rounded-xl bg-base font-sans
     >
-      <SideNav v-show="!isUtilityView" of-x-hidden of-y-auto />
+      <!-- Single-tab view: the shared-frame anchor mounts the current tab
+           directly; the Vite DevTools dock provides navigation between tabs. -->
       <NuxtLayout>
-        <NSplitPane storage-key="devtools:split-screen-mode" :min-size="20">
-          <template #left>
-            <NuxtPage />
-          </template>
-          <template v-if="!isUtilityView && splitScreenEnabled && splitScreenAvailable" #right>
-            <SplitScreen />
-          </template>
-        </NSplitPane>
+        <NuxtPage />
       </NuxtLayout>
       <CommandPalette />
-      <AuthConfirmDialog />
     </div>
-    <DisconnectIndicator />
+    <DisconnectIndicator v-if="showDisconnectIndicator" />
     <RestartDialogs />
     <div v-lazy-show="dataSchema">
       <LazyDataSchemaDrawer />
