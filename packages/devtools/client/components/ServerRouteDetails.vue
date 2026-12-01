@@ -154,20 +154,23 @@ function isSkippedHeader(input: ServerRouteInput) {
     && input.key?.toLowerCase() === 'content-type'
     && input.value === 'application/json'
 }
+function sentHeaders(inputs: ServerRouteInput[] = []) {
+  return inputs.filter(i => !isSkippedHeader(i))
+}
 const parsedHeader = computed(() => {
   return {
-    ...parseInputs(inputDefaults.value.headers?.filter(i => !isSkippedHeader(i))),
-    ...parseInputs(routeInputs.headers.filter(i => !isSkippedHeader(i))),
+    ...parseInputs(sentHeaders(inputDefaults.value.headers)),
+    ...parseInputs(sentHeaders(routeInputs.headers)),
   }
 })
 const skippedInput = computed(() => activeTab.value === 'headers'
   ? isSkippedHeader
   : undefined)
 function countDefaultInputs(tab: string) {
-  const inputs: ServerRouteInput[] = (inputDefaults.value as any)[tab] || []
-  return tab === 'headers'
-    ? inputs.filter(i => !isSkippedHeader(i)).length
-    : inputs.length
+  const inputs = inputDefaults.value[tab]
+  return (tab === 'headers'
+    ? sentHeaders(inputs)
+    : inputs)?.length
 }
 const parsedBody = computed(() => {
   return hasBody.value
@@ -323,7 +326,7 @@ const tabs = computed(() => {
   items.push({
     name: 'Headers',
     slug: 'headers',
-    length: routeInputs.headers.filter(i => !isSkippedHeader(i)).length,
+    length: sentHeaders(routeInputs.headers).length,
   })
   items.push({
     name: 'Cookies',
