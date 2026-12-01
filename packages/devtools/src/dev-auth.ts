@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomStr } from '@antfu/utils'
-import { getOptionsDir } from './utils/local-options'
+import { getOptionsDir, resolveOptionsFile } from './utils/local-options'
 
 let token: string | undefined
 
@@ -12,9 +12,10 @@ export async function getDevAuthToken() {
 
   const dir = getOptionsDir()
   const filepath = join(dir, 'dev-auth-token.txt')
+  const readPath = resolveOptionsFile('dev-auth-token.txt')
 
-  if (existsSync(filepath))
-    token = (await fs.readFile(filepath, 'utf-8')).trim()
+  if (existsSync(readPath))
+    token = (await fs.readFile(readPath, 'utf-8')).trim()
 
   if (!token)
     token = randomStr(16)

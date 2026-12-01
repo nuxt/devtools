@@ -11,22 +11,43 @@ interface LocalOptionSearchOptions {
 }
 
 export function getOptionsDir() {
-  const home = homedir()
   const osPlatform = platform()
 
   // From research, there three are not trying to be XDG compliant. Leave it as before
   if (osPlatform === 'win32' || osPlatform === 'darwin' || osPlatform === 'haiku') {
-    return join(home, '.nuxt/devtools')
+    return join(homedir(), '.nuxt/devtools')
   }
 
   // https://specifications.freedesktop.org/basedir/latest/#variables
   // Check if env var is set, otherwise fallback to $HOME/.config
-  const xdgBase = process.env.XDG_CONFIG_HOME || join(home, '.config')
+  const xdgBase = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
   return join(xdgBase, 'nuxt/devtools')
 }
 
+/**
+ * The folder used before proper XDG support. Only read as a fallback,
+ * so existing users keep their settings after upgrading.
+ */
+export function getLegacyOptionsDir() {
+  return join(process.env.XDG_CONFIG_HOME || homedir(), '.nuxt/devtools')
+}
+
+/**
+ * Path of a file in the options folder. Falls back to the legacy folder
+ * when only the legacy file exists. New writes always go to `getOptionsDir()`.
+ */
+export function resolveOptionsFile(name: string) {
+  const filePath = join(getOptionsDir(), name)
+  if (existsSync(filePath))
+    return filePath
+  const legacyPath = join(getLegacyOptionsDir(), name)
+  return existsSync(legacyPath)
+    ? legacyPath
+    : filePath
+}
+
 export async function readLocalOptions<T>(defaults: T, options: LocalOptionSearchOptions): Promise<T> {
-  const { filePath } = getOptionsFilepath(options)
+  const filePath = resolveOptionsFile(getOptionsFilepath(options).fileName)
 
   if (existsSync(filePath)) {
     try {
@@ -55,19 +76,25 @@ function getOptionsFilepath(options: LocalOptionSearchOptions) {
   else
     hashedKey = hash(options.root)
 
-  const dir = getOptionsDir()
-  const filePath = join(dir, `${hashedKey}.json`)
+  const fileName = `${hashedKey}.json`
 
   return {
-    filePath,
+    filePath: join(getOptionsDir(), fileName),
+    fileName,
     hashedKey,
   }
 }
 
 export async function clearLocalOptions(options: LocalOptionSearchOptions) {
-  const { filePath } = getOptionsFilepath(options)
-  if (existsSync(filePath))
-    await fs.unlink(filePath)
+  const { filePath, fileName } = getOptionsFilepath(options)
+  // Also remove the legacy file, otherwise reading would fall back to it
+  for (const path of [
+    filePath,
+    join(getLegacyOptionsDir(), fileName),
+  ]) {
+    if (existsSync(path))
+      await fs.unlink(path)
+  }
 }
 
 export async function writeLocalOptions<T>(settings: T, options: LocalOptionSearchOptions) {
