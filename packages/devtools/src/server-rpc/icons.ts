@@ -1,4 +1,5 @@
 import type { NuxtDevtoolsServerContext, ServerFunctions } from '../types'
+import { matchIconName } from '@iconify/utils/lib/icon/name'
 import { loadNodeIcon } from '@iconify/utils/lib/loader/node-loader'
 import { packageDir } from '../dirs'
 
@@ -13,6 +14,10 @@ export function setupIconsRPC({ nuxt }: NuxtDevtoolsServerContext) {
 
   return {
     async getIconSvg(collection: string, name: string) {
+      // Only accept valid Iconify names, so a client can't make the loader
+      // resolve a path like `../foo` as a collection.
+      if (!matchIconName.test(collection) || !matchIconName.test(name))
+        return undefined
       try {
         return await loadNodeIcon(collection, name, { cwd, scale: 1.2 })
       }

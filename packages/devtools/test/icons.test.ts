@@ -36,6 +36,7 @@ describe('icons', () => {
     expect(svg).toContain('width="1.2em"')
     expect(await getIconSvg('carbon', 'not-an-icon')).toBeUndefined()
     expect(await getIconSvg('not-a-collection', 'foo')).toBeUndefined()
+    expect(await getIconSvg('../carbon', 'settings')).toBeUndefined()
   })
 
   it('resolves client icons through the loader, never over the network', async () => {
