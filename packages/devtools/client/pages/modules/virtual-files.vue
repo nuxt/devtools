@@ -33,10 +33,16 @@ watchEffect((onCleanup) => {
   onCleanup(() => {
     stale = true
   })
-  rpc.getVirtualFile(id).then((file) => {
-    if (!stale && fileId.value === id)
-      current.value = file
-  })
+  rpc.getVirtualFile(id)
+    .then((file) => {
+      if (!stale)
+        current.value = file
+    })
+    .catch(() => {
+      // Do not keep showing the previous file when this one fails to load
+      if (!stale)
+        current.value = undefined
+    })
 })
 
 function toShortPath(path: string) {
