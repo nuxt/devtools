@@ -1,10 +1,10 @@
 import type { StorageBridgeWatchBatch } from '../runtime/nitro/storage-bridge'
 import type { NuxtDevtoolsServerContext, ServerFunctions, StorageValue } from '../types'
-import type { AnyNitro, AnyNitroConfig, AnyStorageMounts } from '../utils/nitro-compat'
+import type { AnyNitro, AnyStorageMounts } from '../utils/nitro-compat'
+import { randomBytes } from 'node:crypto'
 import { join } from 'pathe'
-import { getDevAuthToken } from '../dev-auth'
 import { runtimeDir } from '../dirs'
-import { DEVTOOLS_STORAGE_ROUTE, shouldIgnoreStorageKey } from '../runtime/nitro/storage-bridge'
+import { DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV, DEVTOOLS_STORAGE_ROUTE, shouldIgnoreStorageKey } from '../runtime/nitro/storage-bridge'
 
 const WATCH_POLL_INTERVAL = 1000
 
@@ -14,12 +14,12 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
 
   let bridgeAvailable = false
 
-  nuxt.hook('nitro:config', async (config: AnyNitroConfig) => {
-    if (!nuxt.options.dev)
-      return
-    config.virtual = config.virtual || {}
-    config.virtual['#nuxt-devtools-storage'] = `export const token = ${JSON.stringify(await getDevAuthToken())}`
-  })
+  // The bridge token travels to the dev server through the environment, which
+  // both Nitro v2 and v3 copy into their dev workers when spawning them. It
+  // must never be embedded in generated source: Vite can serve files like
+  // `.nuxt/dev/index.mjs` to any client that reaches the dev server.
+  if (nuxt.options.dev)
+    process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV] ||= randomBytes(32).toString('hex')
 
   nuxt.hook('nitro:init', (nitro: AnyNitro) => {
     // Taken from https://github.com/unjs/nitro/blob/d83f2b65165d7ba996e7ef129ea99ff5b551dccc/src/storage.ts#L7-L10
@@ -66,7 +66,7 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: await getDevAuthToken(), method, args }),
+      body: JSON.stringify({ token: process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV], method, args }),
     })
     if (!res.ok)
       throw new Error(`Storage bridge request "${method}" failed: ${res.status} ${res.statusText}`)

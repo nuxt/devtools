@@ -1,6 +1,12 @@
 export const DEVTOOLS_STORAGE_ROUTE = '/__nuxt_devtools__/storage'
 
 /**
+ * Env var carrying the per-process secret shared between the DevTools server
+ * and the bridge handler inside the Nitro dev worker.
+ */
+export const DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV = '__NUXT_DEVTOOLS_STORAGE_BRIDGE_TOKEN__'
+
+/**
  * Mounts Nitro adds for its own bookkeeping.
  */
 export const IGNORE_STORAGE_MOUNTS = [
@@ -108,8 +114,21 @@ async function ensureWatcher(storage: StorageBridgeStorage): Promise<WatchState>
   return state
 }
 
-export async function handleStorageBridgeRequest(storage: StorageBridgeStorage, body: StorageBridgeRequest | undefined, token: string) {
-  if (!token || !body || body.token !== token)
+function isValidToken(expected: string | undefined, actual: unknown): boolean {
+  if (!expected || typeof actual !== 'string' || actual.length !== expected.length)
+    return false
+  let diff = 0
+  for (let i = 0; i < expected.length; i++)
+    diff |= expected.charCodeAt(i) ^ actual.charCodeAt(i)
+  return diff === 0
+}
+
+export async function handleStorageBridgeRequest(
+  storage: StorageBridgeStorage,
+  body: StorageBridgeRequest | undefined,
+  token = process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV],
+) {
+  if (!body || !isValidToken(token, body.token))
     throw new Error('[nuxt-devtools] Invalid storage bridge token')
 
   const args = body.args ?? []

@@ -2,7 +2,7 @@ import type { StorageBridgeStorage } from '../src/runtime/nitro/storage-bridge'
 import type { NuxtDevtoolsServerContext } from '../src/types'
 import { createHooks } from 'hookable'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { handleStorageBridgeRequest } from '../src/runtime/nitro/storage-bridge'
+import { DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV, handleStorageBridgeRequest } from '../src/runtime/nitro/storage-bridge'
 import { setupStorageRPC } from '../src/server-rpc/storage'
 
 const TOKEN = 'test-token'
@@ -51,6 +51,30 @@ describe('storage bridge denylist', () => {
     expect(storage.getItem).not.toHaveBeenCalled()
   })
 
+  it('reads the expected token from the environment by default', async () => {
+    const previous = process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV]
+    try {
+      delete process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV]
+      await expect(handleStorageBridgeRequest(storage, {
+        token: '',
+        method: 'getItem',
+        args: ['db:users'],
+      })).rejects.toThrow(/token/)
+      process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV] = TOKEN
+      expect(await handleStorageBridgeRequest(storage, {
+        token: TOKEN,
+        method: 'getItem',
+        args: ['db:users'],
+      })).toEqual({ result: 'alice' })
+    }
+    finally {
+      if (previous === undefined)
+        delete process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV]
+      else
+        process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV] = previous
+    }
+  })
+
   it.each(deniedKeys)('refuses to read, write or remove %s', async (key) => {
     await expect(call('getItem', [key])).rejects.toThrow(/not allowed/)
     await expect(call('setItem', [key, 'overwritten'])).rejects.toThrow(/not allowed/)
@@ -66,6 +90,46 @@ describe('storage bridge denylist', () => {
       result: ['db:users'],
     })
     expect(await call('getItem', ['db:users'])).toEqual({ result: 'alice' })
+  })
+})
+
+describe('storage bridge token', () => {
+  it('passes the token through the environment, not generated source', async () => {
+    const previous = process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV]
+    delete process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV]
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ result: [] }))
+    try {
+      const hooks = createHooks()
+      const rpc = setupStorageRPC({
+        nuxt: {
+          hook: hooks.hook.bind(hooks),
+          options: {
+            dev: true,
+            devServer: { url: 'http://localhost:3000/' },
+          },
+        },
+      } as unknown as NuxtDevtoolsServerContext)
+      const config: { virtual?: Record<string, string> } = {}
+      await hooks.callHook('nitro:config', config)
+      await hooks.callHook('nitro:init', {
+        options: { storage: {}, handlers: [] },
+      })
+
+      expect(config.virtual).toBeUndefined()
+      const token = process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV]
+      expect(token).toMatch(/^[0-9a-f]{64}$/)
+
+      await rpc.getStorageKeys()
+      const body = JSON.parse(fetchSpy.mock.calls[0]![1]!.body as string)
+      expect(body.token).toBe(token)
+    }
+    finally {
+      fetchSpy.mockRestore()
+      if (previous === undefined)
+        delete process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV]
+      else
+        process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV] = previous
+    }
   })
 })
 
