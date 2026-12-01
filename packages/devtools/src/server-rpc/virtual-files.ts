@@ -121,7 +121,7 @@ export function setupVirtualFilesRPC({ nuxt, refresh }: NuxtDevtoolsServerContex
   }
 
   async function getVirtualFile(id: string): Promise<VfsFile | undefined> {
-    if (!id)
+    if (!id || typeof id !== 'string')
       return undefined
 
     if (nitro?.vfs && isMap(nitro.vfs) && nitro.vfs.has(id)) {
