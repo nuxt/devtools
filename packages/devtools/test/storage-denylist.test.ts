@@ -133,6 +133,59 @@ describe('storage bridge token', () => {
   })
 })
 
+describe('storage bridge wiring', () => {
+  function setup() {
+    const hooks = createHooks()
+    const rpc = setupStorageRPC({
+      nuxt: {
+        hook: hooks.hook.bind(hooks),
+        options: {
+          dev: true,
+          devServer: { url: 'http://localhost:3000/' },
+        },
+      },
+    } as unknown as NuxtDevtoolsServerContext)
+    const nitro = {
+      options: { storage: {}, handlers: [] as Array<Record<string, string>> },
+    }
+    return { hooks, rpc, nitro }
+  }
+
+  it('registers the bridge handler for POST only', async () => {
+    const { hooks, nitro } = setup()
+    await hooks.callHook('nitro:init', nitro)
+    expect(nitro.options.handlers).toEqual([
+      expect.objectContaining({ route: '/__nuxt_devtools__/storage', method: 'post' }),
+    ])
+  })
+
+  it('starts polling for watch events only after the storage tab is used', async () => {
+    vi.useFakeTimers()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ result: [] }))
+    try {
+      const { hooks, rpc, nitro } = setup()
+      await hooks.callHook('nitro:init', nitro)
+      await hooks.callHook('ready')
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(fetchSpy).not.toHaveBeenCalled()
+
+      await rpc.getStorageKeys()
+      fetchSpy.mockClear()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(JSON.parse(fetchSpy.mock.calls[0]![1]!.body as string).method).toBe('pullWatchEvents')
+
+      await hooks.callHook('close')
+      fetchSpy.mockClear()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(fetchSpy).not.toHaveBeenCalled()
+    }
+    finally {
+      fetchSpy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('storage rpc denylist', () => {
   it('never forwards denied keys and hides denied mounts', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')

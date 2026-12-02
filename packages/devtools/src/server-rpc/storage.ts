@@ -1,7 +1,9 @@
 import type { StorageBridgeWatchBatch } from '../runtime/nitro/storage-bridge'
 import type { NuxtDevtoolsServerContext, ServerFunctions, StorageValue } from '../types'
 import type { AnyNitro, AnyStorageMounts } from '../utils/nitro-compat'
+import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
+import { request as httpsRequest } from 'node:https'
 import { join } from 'pathe'
 import { runtimeDir } from '../dirs'
 import { DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV, DEVTOOLS_STORAGE_ROUTE, shouldIgnoreStorageKey } from '../runtime/nitro/storage-bridge'
@@ -54,8 +56,9 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
     const engine = ((nitro as { meta?: { majorVersion?: number } }).meta?.majorVersion ?? 2) >= 3
       ? 'v3'
       : 'v2'
-    ;(nitro.options.handlers as Array<{ route: string, handler: string }>).push({
+    ;(nitro.options.handlers as Array<{ route: string, method?: string, handler: string }>).push({
       route: DEVTOOLS_STORAGE_ROUTE,
+      method: 'post',
       handler: join(runtimeDir, `nitro/storage-handler-${engine}`),
     })
     bridgeAvailable = true
@@ -63,21 +66,20 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
 
   async function callBridge<T>(method: string, args: unknown[]): Promise<T> {
     const url = new URL(DEVTOOLS_STORAGE_ROUTE, nuxt.options.devServer.url)
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV], method, args }),
-    })
-    if (!res.ok)
-      throw new Error(`Storage bridge request "${method}" failed: ${res.status} ${res.statusText}`)
-    const data = await res.json() as { result: T }
-    return data.result
+    const body = JSON.stringify({ token: process.env[DEVTOOLS_STORAGE_BRIDGE_TOKEN_ENV], method, args })
+    const { status, text } = url.protocol === 'https:' && isLoopbackHost(url.hostname)
+      ? await postToLocalHttps(url, body)
+      : await postWithFetch(url, body, method)
+    if (status < 200 || status >= 300)
+      throw new Error(`Storage bridge request "${method}" failed with status ${status}`)
+    return (JSON.parse(text) as { result: T }).result
   }
 
   let watchInstance: string | undefined
   let watchCursor = 0
   let pollTimer: NodeJS.Timeout | undefined
   let polling = false
+  let closed = false
 
   async function pollWatchEvents() {
     if (polling)
@@ -108,13 +110,17 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
     }
   }
 
-  nuxt.hook('ready', () => {
-    if (!bridgeAvailable || pollTimer)
+  // Only poll once the Storage tab has asked for something, so sessions that
+  // never open it don't hit the dev server every second.
+  function ensureWatchPolling() {
+    if (!bridgeAvailable || pollTimer || closed)
       return
     pollTimer = setInterval(pollWatchEvents, WATCH_POLL_INTERVAL)
-  })
+    pollTimer.unref?.()
+  }
 
   nuxt.hook('close', () => {
+    closed = true
     if (pollTimer) {
       clearInterval(pollTimer)
       pollTimer = undefined
@@ -128,6 +134,7 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
     async getStorageKeys(base?: string) {
       if (!bridgeAvailable)
         return []
+      ensureWatchPolling()
       try {
         const keys = await callBridge<string[]>('getKeys', [base])
         return keys.filter(key => !shouldIgnoreStorageKey(key))
@@ -153,4 +160,59 @@ export function setupStorageRPC(ctx: NuxtDevtoolsServerContext) {
       return await callBridge<void>('removeItem', [key])
     },
   } satisfies Partial<ServerFunctions>
+}
+
+const LOOPBACK_HOSTS = new Set([
+  'localhost',
+  '127.0.0.1',
+  '::1',
+  '[::1]',
+])
+
+function isLoopbackHost(hostname: string) {
+  return LOOPBACK_HOSTS.has(hostname) || hostname.endsWith('.localhost') || hostname.startsWith('127.')
+}
+
+async function postWithFetch(url: URL, body: string, method: string) {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    })
+    return { status: res.status, text: await res.text() }
+  }
+  catch (error) {
+    const hint = url.protocol === 'https:'
+      ? ' If the dev server uses a self-signed certificate, make sure Node trusts it (for example with NODE_EXTRA_CA_CERTS).'
+      : ''
+    throw new Error(`Storage bridge request "${method}" to ${url.origin} failed.${hint}`, { cause: error })
+  }
+}
+
+/**
+ * The dev server's own HTTPS certificate is often self-signed, which `fetch`
+ * rejects. The request never leaves this machine, so skip verification here.
+ */
+function postToLocalHttps(url: URL, body: string) {
+  return new Promise<{ status: number, text: string }>((resolve, reject) => {
+    const req = httpsRequest(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'content-length': Buffer.byteLength(body),
+      },
+      rejectUnauthorized: false,
+    }, (res) => {
+      const chunks: Buffer[] = []
+      res.on('data', chunk => chunks.push(chunk))
+      res.on('end', () => resolve({
+        status: res.statusCode ?? 0,
+        text: Buffer.concat(chunks).toString('utf8'),
+      }))
+      res.on('error', reject)
+    })
+    req.on('error', reject)
+    req.end(body)
+  })
 }
