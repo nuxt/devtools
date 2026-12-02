@@ -1,4 +1,4 @@
-import type { PluginWithDevTools } from '@vitejs/devtools-kit'
+import type { PluginWithDevTools, ViteDevToolsNodeContext } from '@vitejs/devtools-kit'
 import type { DevToolsConfig } from '@vitejs/devtools/config'
 import type { StaticAssetsSource } from 'devframe'
 import type { Nuxt } from 'nuxt/schema'
@@ -21,6 +21,7 @@ import { createDefaultTabOptions, setServerTasksEnabledByDefault } from './const
 import { packageDir, runtimeDir } from './dirs'
 import { setupRPC } from './server-rpc'
 import { skipInSSR } from './server-rpc/skip-in-ssr'
+import { applyClientModuleResolution } from './utils/client-module-resolution'
 import { createDevListenerPlugin } from './utils/dev-listener'
 import { readLocalOptions } from './utils/local-options'
 import { resolveSetupMode } from './utils/setup-mode'
@@ -234,8 +235,21 @@ export async function enableModule(options: ModuleOptions, nuxt: Nuxt) {
   // property, so `@vitejs/devtools` silently drops the dock entry. The
   // original client-vs-server RPC race is already handled by the guard inside
   // `connectDevToolsKit` (`if (devtoolsKitCtx) return`).
+  let clientDevToolsCtx: ViteDevToolsNodeContext | undefined
+
   addVitePlugin(defineViteDevToolsPlugin({
     name: 'nuxt:devtools',
+    configureServer: {
+      order: 'post',
+      handler(server) {
+        if (server.config.build?.ssr)
+          return
+        return () => {
+          if (clientDevToolsCtx)
+            applyClientModuleResolution(clientDevToolsCtx, nuxt, server.config)
+        }
+      },
+    },
     devtools: {
       async setup(ctx) {
         // Only the browser-serving client Vite context registers the `Nuxt`
@@ -243,6 +257,22 @@ export async function enableModule(options: ModuleOptions, nuxt: Nuxt) {
         // setup callback too, and would otherwise create a second, inert
         // group + hub member. See `skipInSSR`.
         if (!skipInSSR(ctx)) {
+          clientDevToolsCtx = ctx
+          applyClientModuleResolution(ctx, nuxt)
+          // `@vitejs/devtools` calls `initHub({ clientModuleResolution: '/@id/{specifier}' })`
+          // after `devtools.setup(ctx)`, overwriting `ctx.staticConfig.dock.clientModuleResolution`
+          // right before `provideConnectionMeta` runs. Re-apply Nuxt's effective Vite base there
+          // (and in the `configureServer` post hook) so `/__devtools/__connection.json` and
+          // `/__devtools/__client-imports.js` advertise `<viteBase>@id/{specifier}`.
+          const host = ctx.host as typeof ctx.host & { provideConnectionMeta?: (getter: () => unknown) => void }
+          if (host.provideConnectionMeta) {
+            const provideConnectionMeta = host.provideConnectionMeta.bind(host)
+            host.provideConnectionMeta = (getter) => {
+              applyClientModuleResolution(ctx, nuxt)
+              return provideConnectionMeta(getter)
+            }
+          }
+
           const resolveViteOrigin = ctx.host.resolveOrigin.bind(ctx.host)
           ctx.host.resolveOrigin = () => publicDevServerOrigin || resolveViteOrigin()
 
