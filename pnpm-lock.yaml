@@ -492,9 +492,6 @@ catalogs:
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.11
-    unstorage:
-      specifier: ^1.17.6
-      version: 1.17.6
 
 overrides:
   '@devframes/agentic': ^1.4.0
@@ -877,9 +874,6 @@ importers:
       unplugin-vue-markdown:
         specifier: catalog:buildtools
         version: 32.1.1(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.69.1)(vite@8.3.8)(webpack@5.113.0(cssnano@7.1.9(postcss@8.5.34))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(svgo@4.1.0))
-      unstorage:
-        specifier: catalog:types
-        version: 1.17.6(db0@0.3.4)
       vanilla-jsoneditor:
         specifier: catalog:frontend
         version: 3.13.1(@typescript-eslint/types@8.74.0)
