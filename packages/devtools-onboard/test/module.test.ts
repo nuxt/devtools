@@ -96,6 +96,16 @@ describe('@nuxt/devtools-onboard', () => {
     expect(onboardScripts(nuxt)).toHaveLength(0)
   }, 60_000)
 
+  it('does nothing when devtools are disabled by an object', async () => {
+    const nuxt = await bootNuxt({
+      dev: true,
+      devtools: { enabled: false },
+      modules: [onboardModule],
+    }, { withoutDevtools: true })
+    expect(nuxt.options._requiredModules['@nuxt/devtools']).toBeUndefined()
+    expect(onboardScripts(nuxt)).toHaveLength(0)
+  }, 60_000)
+
   it('loads @nuxt/devtools when it is installed', async () => {
     const nuxt = await bootNuxt({})
     expect(nuxt.options._requiredModules['@nuxt/devtools']).toBe(true)
