@@ -280,6 +280,9 @@ catalogs:
     eslint-plugin-format:
       specifier: ^2.0.1
       version: 2.0.1
+    eslint-plugin-secure-coding:
+      specifier: 6.5.10
+      version: 6.5.10
     eslint-plugin-unimport:
       specifier: ^2.0.0
       version: 2.0.0
@@ -594,6 +597,9 @@ importers:
       eslint-plugin-format:
         specifier: catalog:cli
         version: 2.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
+      eslint-plugin-secure-coding:
+        specifier: catalog:cli
+        version: 6.5.10(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-resolver@11.24.2)(typescript@6.0.3)
       eslint-plugin-unimport:
         specifier: catalog:cli
         version: 2.0.0(acorn@8.19.0)(esbuild@0.28.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-parser@0.153.0)(rolldown@1.2.19)(rollup@4.69.1)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.3.8)(webpack@5.113.0(cssnano@7.1.9(postcss@8.5.34))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(svgo@4.1.0))
@@ -1897,6 +1903,21 @@ packages:
   '@iconify/utils@3.1.7':
     resolution: {integrity: sha512-JZHlwdID+dy+lTgbYC8NEC4zeugqeYsc6jewvzb4c58kHauJn+X7rNwQjxz5p2qSjqaEeQoLkCIQ9v/H4PK0/w==}
 
+  '@interlace/eslint-devkit@2.5.3':
+    resolution: {integrity: sha512-4Pnf7PxZSve3Gc1tD8E9KKzTrZ07TgjZM/jmjMJwDJTYVZ5FUW1pYxYqMOQeDbH0Ruuga/aZFMvz3kI7P/LICg==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+    peerDependencies:
+      eslint: ^8.40.0 || ^9.0.0 || ^10.0.0
+      oxc-resolver: ^11.24.2
+      typescript: ^6.0.3
+    peerDependenciesMeta:
+      eslint:
+        optional: true
+      oxc-resolver:
+        optional: true
+      typescript:
+        optional: true
+
   '@intlify/core-base@11.4.24':
     resolution: {integrity: sha512-lFEs4lR28ek9FP4AUoPQch5H2m4Jbf9jOUnIpHmapDda9ZNQueRGqac9hiIrQC2AxUXMMxSNceUhn9mNe/FuCQ==}
     engines: {node: '>= 22'}
@@ -2039,8 +2060,8 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
-  '@nuxt/cli-nightly@4.1.1-2611301746-bfa0e4d':
-    resolution: {integrity: sha512-xOA7qRfqUUHtXjHgcHdw6PPipChFPgZ7zLPXmPEk7a3SWuQEhZ9AgMtT98auLdJo2g3861eLFt4zmz/dUtDrDg==}
+  '@nuxt/cli-nightly@4.1.1-2612071250-e190de5':
+    resolution: {integrity: sha512-2sGTpw0zSKOZ1ZmAB7KuIGWV012phbNcMeY9hQ5PURx/W6XZFW8TY0lGFO9YgiCoutdZIgxCqZDDfK/nSyYpLA==}
     engines: {node: ^22.21.0 || ^24.11.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
@@ -4936,6 +4957,18 @@ packages:
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
     peerDependencies:
       eslint: '>=9.38.0'
+
+  eslint-plugin-secure-coding@6.5.10:
+    resolution: {integrity: sha512-a0q3K4LrLX1Swv6QMcOA+IsNsrXYoVLXhfi/RjuyZbwZJk3mTRLLoULlsEcOHgjpOYpUQjLQV/GZ+j8sgjO/pw==}
+    engines: {node: '>=22.13.0'}
+    peerDependencies:
+      eslint: ^8.40.0 || ^9.0.0 || ^10.0.0
+      recheck: ^4.6.2
+    peerDependenciesMeta:
+      eslint:
+        optional: true
+      recheck:
+        optional: true
 
   eslint-plugin-toml@1.5.1:
     resolution: {integrity: sha512-DxlqVkmDJu8j5Qxba3snQcDd0qoleFRKV9CNObqS76M5seXhpq4Kpj3TzDS0MSf/gV3pvMOF5NCouCi0h5/tlw==}
@@ -8695,6 +8728,12 @@ snapshots:
       '@iconify/types': 2.0.0
       import-meta-resolve: 4.2.0
 
+  '@interlace/eslint-devkit@2.5.3(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-resolver@11.24.2)(typescript@6.0.3)':
+    optionalDependencies:
+      eslint: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
+      oxc-resolver: 11.24.2
+      typescript: 6.0.3
+
   '@intlify/core-base@11.4.24':
     dependencies:
       '@intlify/devtools-types': 11.4.24
@@ -8855,7 +8894,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
-  '@nuxt/cli-nightly@4.1.1-2611301746-bfa0e4d(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(vite@8.3.8)':
+  '@nuxt/cli-nightly@4.1.1-2612071250-e190de5(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(vite@8.3.8)':
     dependencies:
       '@clack/prompts': 1.9.0
       args-tokenizer: 0.3.0
@@ -11772,6 +11811,15 @@ snapshots:
       regexp-ast-analysis: 0.7.1
       scslre: 0.3.0
 
+  eslint-plugin-secure-coding@6.5.10(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-resolver@11.24.2)(typescript@6.0.3):
+    dependencies:
+      '@interlace/eslint-devkit': 2.5.3(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-resolver@11.24.2)(typescript@6.0.3)
+    optionalDependencies:
+      eslint: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - oxc-resolver
+      - typescript
+
   eslint-plugin-toml@1.5.1(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
       '@eslint/core': 1.2.1
@@ -13405,7 +13453,7 @@ snapshots:
     dependencies:
       '@dxup/nuxt': 0.5.11(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(confbox@0.2.4)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.2.19)(rollup@4.69.1)(vite@8.3.8)(webpack@5.113.0(cssnano@7.1.9(postcss@8.5.34))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(svgo@4.1.0))
       '@jridgewell/trace-mapping': 0.3.31
-      '@nuxt/cli': '@nuxt/cli-nightly@4.1.1-2611301746-bfa0e4d(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(vite@8.3.8)'
+      '@nuxt/cli': '@nuxt/cli-nightly@4.1.1-2612071250-e190de5(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.19)(vite@8.3.8)'
       '@nuxt/devtools-onboard': link:packages/devtools-onboard
       '@nuxt/kit': '@nuxt/kit-nightly@5.0.0-2611010234-c709ec8(@nuxt/schema-nightly@5.0.0-2611010234-c709ec8)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.69.1)(vite@8.3.8)(webpack@5.113.0(cssnano@7.1.9(postcss@8.5.34))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(svgo@4.1.0)))'
       '@nuxt/nitro-server': '@nuxt/nitro-server-nightly@5.0.0-2611010234-c709ec8(73d439857c013b7b6e660d9f95c900a4)'
