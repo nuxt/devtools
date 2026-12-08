@@ -281,8 +281,8 @@ catalogs:
       specifier: ^2.0.1
       version: 2.0.1
     eslint-plugin-secure-coding:
-      specifier: ^6.5.14
-      version: 6.5.14
+      specifier: 6.5.10
+      version: 6.5.10
     eslint-plugin-unimport:
       specifier: ^2.0.0
       version: 2.0.0
@@ -599,7 +599,7 @@ importers:
         version: 2.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
       eslint-plugin-secure-coding:
         specifier: catalog:cli
-        version: 6.5.14(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-resolver@11.24.2)(typescript@6.0.3)
+        version: 6.5.10(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-resolver@11.24.2)(typescript@6.0.3)
       eslint-plugin-unimport:
         specifier: catalog:cli
         version: 2.0.0(acorn@8.19.0)(esbuild@0.28.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-parser@0.153.0)(rolldown@1.2.19)(rollup@4.69.1)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.3.8)(webpack@5.113.0(cssnano@7.1.9(postcss@8.5.34))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(svgo@4.1.0))
@@ -4958,8 +4958,8 @@ packages:
     peerDependencies:
       eslint: '>=9.38.0'
 
-  eslint-plugin-secure-coding@6.5.14:
-    resolution: {integrity: sha512-esuGyqYXXwKaA6XNOhQ8HRkH7aQ1FFRZbgiN+zmHrwnh8lm5OocgD9wHT2DIpkdDX0EyS/RI5/9WPOIaOG9VEg==}
+  eslint-plugin-secure-coding@6.5.10:
+    resolution: {integrity: sha512-a0q3K4LrLX1Swv6QMcOA+IsNsrXYoVLXhfi/RjuyZbwZJk3mTRLLoULlsEcOHgjpOYpUQjLQV/GZ+j8sgjO/pw==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       eslint: ^8.40.0 || ^9.0.0 || ^10.0.0
@@ -11811,7 +11811,7 @@ snapshots:
       regexp-ast-analysis: 0.7.1
       scslre: 0.3.0
 
-  eslint-plugin-secure-coding@6.5.14(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-resolver@11.24.2)(typescript@6.0.3):
+  eslint-plugin-secure-coding@6.5.10(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-resolver@11.24.2)(typescript@6.0.3):
     dependencies:
       '@interlace/eslint-devkit': 2.5.3(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxc-resolver@11.24.2)(typescript@6.0.3)
     optionalDependencies:
