@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import antfu from '@antfu/eslint-config'
 import { extend } from 'eslint-flat-config-utils'
+import secureCoding from 'eslint-plugin-secure-coding'
 
 // The client Nuxt app's generated flat config only exists once the app has been
 // prepared (`pnpm dev:prepare`/`pnpm build`). Skip it gracefully when it hasn't
@@ -34,6 +35,8 @@ const config = antfu(
   .removeRules(
     'vue/no-multiple-template-root',
   )
+
+config.append(secureCoding.configs.recommended)
 
 // `FlatConfigComposer.append()` mutates the composer in place (and returns it),
 // so the export stays a `const`.
