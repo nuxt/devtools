@@ -145,6 +145,14 @@ export interface ModuleOptions {
   }
 
   /**
+   * Directory to store local DevTools user options.
+   *
+   * Relative paths are resolved against `nuxt.options.rootDir`.
+   * Defaults to `${XDG_CONFIG_HOME || os.homedir()}/.nuxt/devtools`.
+   */
+  optionsDir?: string
+
+  /**
    * Enable anonymous telemetry, helping us improve Nuxt DevTools.
    *
    * By default it will respect global Nuxt telemetry settings.
