@@ -3,11 +3,12 @@ import fs from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 import { hash } from 'devframe/utils/hash'
-import { join } from 'pathe'
+import { join, resolve } from 'pathe'
 
 interface LocalOptionSearchOptions {
   root: string
   key?: string | boolean
+  optionsDir?: string
 }
 
 export function getHomeDir() {
@@ -44,8 +45,10 @@ function getOptionsFilepath(options: LocalOptionSearchOptions) {
   else
     hashedKey = hash(options.root)
 
-  const home = getHomeDir()
-  const filePath = join(home, '.nuxt/devtools', `${hashedKey}.json`)
+  const dir = options.optionsDir
+    ? resolve(options.root, options.optionsDir)
+    : join(getHomeDir(), '.nuxt/devtools')
+  const filePath = join(dir, `${hashedKey}.json`)
 
   return {
     filePath,

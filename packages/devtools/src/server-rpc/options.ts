@@ -8,7 +8,7 @@ export function getOptions() {
   return options
 }
 
-export function setupOptionsRPC({ nuxt }: NuxtDevtoolsServerContext) {
+export function setupOptionsRPC({ nuxt, options: moduleOptions }: NuxtDevtoolsServerContext) {
   const hasReadOnce = new Set<keyof NuxtDevToolsOptions>()
 
   async function getOptions<T extends keyof NuxtDevToolsOptions>(tab: T): Promise<NuxtDevToolsOptions[T]> {
@@ -31,6 +31,7 @@ export function setupOptionsRPC({ nuxt }: NuxtDevtoolsServerContext) {
     options![tab] = await readLocalOptions<NuxtDevToolsOptions[T]>(createDefaultTabOptions()[tab], {
       root: nuxt.options.rootDir,
       key: tab !== 'ui' && tab,
+      optionsDir: moduleOptions?.optionsDir,
     })
     hasReadOnce.add(tab)
     return options
@@ -42,6 +43,7 @@ export function setupOptionsRPC({ nuxt }: NuxtDevtoolsServerContext) {
     options = undefined
     await clearLocalOptions({
       root: nuxt.options.rootDir,
+      optionsDir: moduleOptions?.optionsDir,
     })
   }
 
@@ -54,6 +56,7 @@ export function setupOptionsRPC({ nuxt }: NuxtDevtoolsServerContext) {
         {
           root: nuxt.options.rootDir,
           key: tab !== 'ui' && tab,
+          optionsDir: moduleOptions?.optionsDir,
         },
       )
       nuxt.callHook('builder:generateApp', {

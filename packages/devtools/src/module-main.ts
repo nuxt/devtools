@@ -332,7 +332,10 @@ export async function enableModule(options: ModuleOptions, nuxt: Nuxt) {
     async getContents() {
       const uiOptions = await readLocalOptions<NuxtDevToolsOptions['ui']>(
         createDefaultTabOptions().ui,
-        { root: nuxt.options.rootDir },
+        {
+          root: nuxt.options.rootDir,
+          optionsDir: options.optionsDir,
+        },
       )
       return `export default ${JSON.stringify({
         ui: uiOptions,
