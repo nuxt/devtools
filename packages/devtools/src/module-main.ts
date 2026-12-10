@@ -183,7 +183,15 @@ export async function enableModule(options: ModuleOptions, nuxt: Nuxt) {
     if (listener?.url)
       publicDevServerOrigin = new URL(listener.url).origin
     const urls: { url: string }[] = await listener?.getURLs?.() ?? []
-    allowedOrigins.push(...urls.map(({ url }) => new URL(url).origin))
+    // `getURLs()` can also report a unix socket (`http+unix://…`) on Linux,
+    // which is not a web origin and may not even parse as a URL.
+    for (const { url } of urls) {
+      if (!URL.canParse(url))
+        continue
+      const { protocol, origin } = new URL(url)
+      if (protocol === 'http:' || protocol === 'https:')
+        allowedOrigins.push(origin)
+    }
   })
 
   const branding: DevToolsConfig['branding'] = {
