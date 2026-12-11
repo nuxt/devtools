@@ -222,8 +222,9 @@ export async function enableModule(options: ModuleOptions, nuxt: Nuxt) {
     addVitePlugin(DevTools)
   }
 
-  // Let Vite DevTools bind its RPC WebSocket to Nuxt's HTTPS listener rather
-  // than a plain-HTTP side-car port, which HTTPS pages can't reach (#1152).
+  // Let Vite DevTools bind its RPC WebSocket to Nuxt's dev listener rather
+  // than a separate side-car port, which breaks under HTTPS, proxies, and
+  // strict CSP (#1152, #1187).
   addVitePlugin(createDevListenerPlugin(nuxt), { server: false })
 
   // Deferred: will be set when Vite DevTools plugin setup runs
