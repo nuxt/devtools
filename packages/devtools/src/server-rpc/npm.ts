@@ -41,6 +41,29 @@ function isYarnBerry(agent: DetectResult | null) {
   return agent?.name === 'yarn' && !agent.version?.startsWith('1.')
 }
 
+function supportsIgnoreScriptsFlag(agent: DetectResult | null, command: NpmCommandType) {
+  const name = agent?.name || 'npm'
+  if (name === 'npm' || name === 'bun')
+    return true
+  if (name === 'yarn')
+    return !isYarnBerry(agent)
+  if (name === 'pnpm')
+    return command !== 'uninstall'
+  return false
+}
+
+function getNpmProcessEnv(agent: DetectResult | null): Record<string, string> | undefined {
+  if (isYarnBerry(agent))
+    return { YARN_ENABLE_SCRIPTS: '0' }
+  if (agent?.name === 'pnpm') {
+    return {
+      // pnpm <=10 reads `npm_config_*`, pnpm 11+ reads `PNPM_CONFIG_*`.
+      npm_config_ignore_scripts: 'true',
+      PNPM_CONFIG_IGNORE_SCRIPTS: 'true',
+    }
+  }
+}
+
 export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
   const { nuxt } = ctx
 
@@ -63,13 +86,12 @@ export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
     terminal: { id: string, title: string, icon: string },
   ) {
     const agent = await getPackageManager()
-    // In yarn berry, `--ignore-scripts` is removed; `startChildProcess` merges `process.env` via `tinyexec`.
+    const env = getNpmProcessEnv(agent)
+    // `startChildProcess` merges `process.env` via `tinyexec`.
     return getTerminals().startChildProcess({
       command: commands[0]!,
       args: commands.slice(1),
-      ...(isYarnBerry(agent) && {
-        env: { YARN_ENABLE_SCRIPTS: '0' },
-      }),
+      ...(env && { env }),
     }, terminal)
   }
 
@@ -83,10 +105,9 @@ export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
     const agent = await getPackageManager()
 
     const name = agent?.name || 'npm'
-    // In yarn berry, `--ignore-scripts` is removed (handled via `YARN_ENABLE_SCRIPTS=0`).
-    const ignoreScriptsFlag = isYarnBerry(agent)
-      ? ''
-      : '--ignore-scripts'
+    const ignoreScriptsFlag = supportsIgnoreScriptsFlag(agent, command)
+      ? '--ignore-scripts'
+      : ''
 
     if (command === 'install' || command === 'update') {
       return [

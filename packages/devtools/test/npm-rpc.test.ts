@@ -205,27 +205,27 @@ describe('npm RPC input validation', () => {
 })
 
 describe('npm RPC script hardening', () => {
-  it('passes --ignore-scripts on install, update, and uninstall for pnpm, npm, and yarn v1', async () => {
+  it('passes --ignore-scripts on install, update, and uninstall for npm, bun, yarn v1, and default fallback', async () => {
     for (const [agent, expected] of [
       [
-        { name: 'pnpm', agent: 'pnpm', version: '10.0.0' },
+        null,
         {
           install: [
-            'pnpm',
-            'add',
+            'npm',
+            'install',
             '@nuxt/image@latest',
             '-D',
             '--ignore-scripts',
           ],
           update: [
-            'pnpm',
-            'add',
+            'npm',
+            'install',
             '@nuxt/image@latest',
             '--ignore-scripts',
           ],
           uninstall: [
-            'pnpm',
-            'remove',
+            'npm',
+            'uninstall',
             '@nuxt/image',
             '--ignore-scripts',
           ],
@@ -250,6 +250,30 @@ describe('npm RPC script hardening', () => {
           uninstall: [
             'npm',
             'uninstall',
+            '@nuxt/image',
+            '--ignore-scripts',
+          ],
+        },
+      ],
+      [
+        { name: 'bun', agent: 'bun', version: '1.2.0' },
+        {
+          install: [
+            'bun',
+            'add',
+            '@nuxt/image@latest',
+            '-D',
+            '--ignore-scripts',
+          ],
+          update: [
+            'bun',
+            'add',
+            '@nuxt/image@latest',
+            '--ignore-scripts',
+          ],
+          uninstall: [
+            'bun',
+            'remove',
             '@nuxt/image',
             '--ignore-scripts',
           ],
@@ -297,6 +321,90 @@ describe('npm RPC script hardening', () => {
         expect.objectContaining({ title: 'uninstall @nuxt/image' }),
       )
     }
+  })
+
+  it('omits --ignore-scripts on pnpm remove and disables scripts via env for pnpm', async () => {
+    mocks.detect.mockResolvedValueOnce({ name: 'pnpm', agent: 'pnpm', version: '11.0.0' })
+    const { ctx, startChildProcess } = createFakeContext()
+    const rpc = setupNpmRPC(ctx)
+    const pnpmEnv = {
+      npm_config_ignore_scripts: 'true',
+      PNPM_CONFIG_IGNORE_SCRIPTS: 'true',
+    }
+
+    expect(await rpc.getNpmCommand('install', '@nuxt/image', { dev: true })).toEqual([
+      'pnpm',
+      'add',
+      '@nuxt/image@latest',
+      '-D',
+      '--ignore-scripts',
+    ])
+    expect(await rpc.getNpmCommand('update', '@nuxt/image', { dev: false })).toEqual([
+      'pnpm',
+      'add',
+      '@nuxt/image@latest',
+      '--ignore-scripts',
+    ])
+    expect(await rpc.getNpmCommand('uninstall', '@nuxt/image')).toEqual(['pnpm', 'remove', '@nuxt/image'])
+
+    await rpc.runNpmCommand('uninstall', '@nuxt/image')
+    expect(startChildProcess).toHaveBeenLastCalledWith(
+      {
+        command: 'pnpm',
+        args: ['remove', '@nuxt/image'],
+        env: pnpmEnv,
+      },
+      expect.objectContaining({ title: 'uninstall @nuxt/image' }),
+    )
+
+    await rpc.installNuxtModule('@nuxt/fonts', false)
+    expect(startChildProcess).toHaveBeenLastCalledWith(
+      {
+        command: 'pnpm',
+        args: [
+          'add',
+          '@nuxt/fonts@latest',
+          '-D',
+          '--ignore-scripts',
+        ],
+        env: pnpmEnv,
+      },
+      expect.objectContaining({ title: 'Install @nuxt/fonts' }),
+    )
+
+    await rpc.uninstallNuxtModule('@nuxt/image', false)
+    expect(startChildProcess).toHaveBeenLastCalledWith(
+      {
+        command: 'pnpm',
+        args: ['remove', '@nuxt/image'],
+        env: pnpmEnv,
+      },
+      expect.objectContaining({ title: 'Uninstall @nuxt/image' }),
+    )
+  })
+
+  it('omits --ignore-scripts for deno', async () => {
+    mocks.detect.mockResolvedValueOnce({ name: 'deno', agent: 'deno', version: '2.0.0' })
+    const { ctx, startChildProcess } = createFakeContext()
+    const rpc = setupNpmRPC(ctx)
+
+    expect(await rpc.getNpmCommand('install', '@nuxt/image', { dev: true })).toEqual([
+      'deno',
+      'add',
+      '@nuxt/image@latest',
+      '-D',
+    ])
+    expect(await rpc.getNpmCommand('update', '@nuxt/image', { dev: false })).toEqual(['deno', 'add', '@nuxt/image@latest'])
+    expect(await rpc.getNpmCommand('uninstall', '@nuxt/image')).toEqual(['deno', 'remove', '@nuxt/image'])
+
+    await rpc.runNpmCommand('uninstall', '@nuxt/image')
+    expect(startChildProcess).toHaveBeenLastCalledWith(
+      {
+        command: 'deno',
+        args: ['remove', '@nuxt/image'],
+      },
+      expect.objectContaining({ title: 'uninstall @nuxt/image' }),
+    )
   })
 
   it.each([
