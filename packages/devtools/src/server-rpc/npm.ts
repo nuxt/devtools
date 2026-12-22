@@ -57,9 +57,9 @@ function getNpmProcessEnv(agent: DetectResult | null): Record<string, string> | 
     return { YARN_ENABLE_SCRIPTS: '0' }
   if (agent?.name === 'pnpm') {
     return {
-      // pnpm <=10 reads `npm_config_*`, pnpm 11+ reads `PNPM_CONFIG_*`.
+      // pnpm <=10 reads `npm_config_*`, pnpm 11+ reads `pnpm_config_*`.
       npm_config_ignore_scripts: 'true',
-      PNPM_CONFIG_IGNORE_SCRIPTS: 'true',
+      pnpm_config_ignore_scripts: 'true',
     }
   }
 }

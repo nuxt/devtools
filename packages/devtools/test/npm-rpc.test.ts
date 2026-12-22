@@ -329,7 +329,7 @@ describe('npm RPC script hardening', () => {
     const rpc = setupNpmRPC(ctx)
     const pnpmEnv = {
       npm_config_ignore_scripts: 'true',
-      PNPM_CONFIG_IGNORE_SCRIPTS: 'true',
+      pnpm_config_ignore_scripts: 'true',
     }
 
     expect(await rpc.getNpmCommand('install', '@nuxt/image', { dev: true })).toEqual([
