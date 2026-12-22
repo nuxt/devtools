@@ -268,7 +268,7 @@ describe('setupNpmRPC hardening', () => {
   })
 
   describe('lifecycle script hardening', () => {
-    it.each(['npm', 'pnpm', 'yarn', 'bun'] as const)('passes --ignore-scripts on install, update, and uninstall for %s', async (agent) => {
+    it.each(['npm', 'yarn', 'bun'] as const)('passes --ignore-scripts on install, update, and uninstall for %s', async (agent) => {
       mockDetectedAgent(agent)
       const { rpc } = createNpmRPC(rootDir, nuxtConfigFile)
 
@@ -279,7 +279,66 @@ describe('setupNpmRPC hardening', () => {
       }
     })
 
-    it('omits --ignore-scripts for yarn@berry and sets YARN_ENABLE_SCRIPTS=0 in subprocess env', async () => {
+    it('passes --ignore-scripts on pnpm install/update and uses npm_config_ignore_scripts on pnpm uninstall', async () => {
+      mockDetectedAgent('pnpm')
+      const { rpc } = createNpmRPC(rootDir, nuxtConfigFile)
+
+      for (const command of ['install', 'update'] as const) {
+        const args = await rpc.getNpmCommand(command, '@nuxt/eslint')
+        expect(args).toContain('--ignore-scripts')
+      }
+
+      const uninstallArgs = await rpc.getNpmCommand('uninstall', '@nuxt/eslint')
+      expect(uninstallArgs).toBeDefined()
+      expect(uninstallArgs).not.toContain('--ignore-scripts')
+
+      await rpc.runNpmCommand(VALID_TOKEN, 'uninstall', '@nuxt/eslint')
+      expect(startSubprocess).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          command: 'pnpm',
+          env: { npm_config_ignore_scripts: 'true' },
+        }),
+        expect.objectContaining({
+          id: 'npm:uninstall:@nuxt/eslint',
+        }),
+      )
+
+      await rpc.uninstallNuxtModule(VALID_TOKEN, '@nuxt/eslint', false)
+      expect(startSubprocess).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          command: 'pnpm',
+          env: { npm_config_ignore_scripts: 'true' },
+        }),
+        expect.objectContaining({
+          id: 'nuxt:remove-module:@nuxt/eslint',
+        }),
+      )
+
+      await rpc.runNpmCommand(VALID_TOKEN, 'install', '@nuxt/eslint')
+      const installOpts = vi.mocked(startSubprocess).mock.lastCall?.[0]
+      expect(installOpts?.args).toContain('--ignore-scripts')
+      expect(installOpts?.env).toBeUndefined()
+    })
+
+    it('omits --ignore-scripts for deno commands', async () => {
+      mockDetectedAgent('deno')
+      const { rpc } = createNpmRPC(rootDir, nuxtConfigFile)
+
+      for (const command of ['install', 'update', 'uninstall'] as const) {
+        const args = await rpc.getNpmCommand(command, '@nuxt/eslint')
+        expect(args).toBeDefined()
+        expect(args?.[0]).toBe('deno')
+        expect(args).not.toContain('--ignore-scripts')
+      }
+
+      await rpc.runNpmCommand(VALID_TOKEN, 'uninstall', '@nuxt/eslint')
+      const execaOpts = vi.mocked(startSubprocess).mock.lastCall?.[0]
+      expect(execaOpts?.command).toBe('deno')
+      expect(execaOpts?.args).not.toContain('--ignore-scripts')
+      expect(execaOpts?.env).toBeUndefined()
+    })
+
+    it('omits --ignore-scripts for yarn@berry local commands and sets YARN_ENABLE_SCRIPTS=0 in subprocess env', async () => {
       mockDetectedAgent('yarn@berry')
       const { rpc } = createNpmRPC(rootDir, nuxtConfigFile)
 
@@ -324,8 +383,25 @@ describe('setupNpmRPC hardening', () => {
       )
     })
 
-    it('does not override subprocess env for non-yarn@berry agents', async () => {
-      mockDetectedAgent('pnpm')
+    it('passes --ignore-scripts when yarn@berry global commands resolve to npm', async () => {
+      mockDetectedAgent('yarn@berry')
+      const { rpc } = createNpmRPC(rootDir, nuxtConfigFile)
+
+      for (const command of ['install', 'update', 'uninstall'] as const) {
+        const args = await rpc.getNpmCommand(command, '@nuxt/devtools', { global: true })
+        expect(args?.[0]).toBe('npm')
+        expect(args).toContain('--ignore-scripts')
+      }
+
+      await rpc.runNpmCommand(VALID_TOKEN, 'update', '@nuxt/devtools', { global: true })
+      const execaOpts = vi.mocked(startSubprocess).mock.lastCall?.[0]
+      expect(execaOpts?.command).toBe('npm')
+      expect(execaOpts?.args).toContain('--ignore-scripts')
+      expect(execaOpts?.env).toBeUndefined()
+    })
+
+    it('does not override subprocess env for npm commands', async () => {
+      mockDetectedAgent('npm')
       const { rpc } = createNpmRPC(rootDir, nuxtConfigFile)
 
       await rpc.runNpmCommand(VALID_TOKEN, 'uninstall', '@nuxt/eslint')

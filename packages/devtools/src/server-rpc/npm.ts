@@ -44,12 +44,16 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
 
   async function startNpmSubprocess(commands: string[], tabOptions: Parameters<typeof startSubprocess>[1]) {
     const detected = await getPackageManager()
-    const env = detected?.agent === 'yarn@berry'
-      ? { YARN_ENABLE_SCRIPTS: '0' }
-      : undefined
+    const [command, ...args] = commands
+    let env: Record<string, string> | undefined
+    if (detected?.agent === 'yarn@berry' && command === 'yarn')
+      env = { YARN_ENABLE_SCRIPTS: '0' }
+    else if ((command === 'pnpm' || command === 'rush-pnpm') && args[0] === 'remove')
+      env = { npm_config_ignore_scripts: 'true' }
+
     return startSubprocess({
-      command: commands[0]!,
-      args: commands.slice(1),
+      command: command!,
+      args,
       ...(env ? { env } : {}),
     }, tabOptions)
   }
@@ -72,8 +76,6 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
           '--config.strict-dep-builds=false',
         ]
       : []
-    // In yarn berry, `--ignore-scripts` is removed; lifecycle scripts are disabled via `YARN_ENABLE_SCRIPTS=0` in subprocess env.
-    const ignoreScriptsFlags = agent === 'yarn@berry' ? [] : ['--ignore-scripts']
 
     // TODO: smartly detect dev/global installs as default
     const resolved = command === 'uninstall'
@@ -84,6 +86,16 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
 
     if (!resolved)
       return
+
+    // Determine script-control flags from the resolved command:
+    // - Deno blocks npm lifecycle scripts by default and does not accept `--ignore-scripts`.
+    // - Yarn Berry removed `--ignore-scripts` (handled via `YARN_ENABLE_SCRIPTS=0` in subprocess env),
+    //   whereas Yarn Berry global commands resolve to `npm`, which requires `--ignore-scripts`.
+    // - `pnpm remove` rejects `--ignore-scripts` on pnpm 10+ (handled via `npm_config_ignore_scripts=true` in subprocess env).
+    const omitIgnoreScriptsFlag = resolved.command === 'deno'
+      || (agent === 'yarn@berry' && resolved.command === 'yarn')
+      || ((resolved.command === 'pnpm' || resolved.command === 'rush-pnpm') && command === 'uninstall')
+    const ignoreScriptsFlags = omitIgnoreScriptsFlag ? [] : ['--ignore-scripts']
 
     return [
       resolved.command,
