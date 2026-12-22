@@ -24,6 +24,15 @@ const DEVTOOLS_PACKAGES = [DEVTOOLS_NIGHTLY, DEVTOOLS]
  */
 const BASE = '/__devtools/'
 
+/**
+ * Nuxt 4 leaves `nuxt.options.devtools` as the raw boolean, while Nuxt 5 resolves it to an object.
+ */
+function devtoolsDisabled(devtools: boolean | { enabled?: boolean } | undefined): boolean {
+  if (typeof devtools === 'object')
+    return devtools.enabled === false
+  return devtools === false
+}
+
 function listsDevtools(modules: NuxtOptions['modules']): boolean {
   return modules.some((entry) => {
     const id = Array.isArray(entry)
@@ -53,8 +62,7 @@ export default defineNuxtModule({
     name: '@nuxt/devtools-onboard',
   },
   async setup(_, nuxt) {
-    const { devtools } = nuxt.options
-    if (devtools === false || (typeof devtools === 'object' && devtools.enabled === false))
+    if (devtoolsDisabled(nuxt.options.devtools))
       return
     if (listsDevtools(nuxt.options.modules))
       return
