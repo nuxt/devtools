@@ -57,18 +57,22 @@ describe('createDevListenerPlugin', () => {
     expect(upgrade).toHaveBeenCalledOnce()
   })
 
-  it('leaves plain-HTTP listeners on the side-car', () => {
-    const { server, nuxt, upgrade } = setup({
+  it('hands a plain-HTTP listener to the client Vite server', () => {
+    const { server, nuxt, forward, upgrade } = setup({
       listener: createHttpServer(),
     })
-    expect(server.httpServer).toBeNull()
-    expect(nuxt.server.upgrade).toBe(upgrade)
+    expect(server.httpServer).toBe(nuxt._devServerListener)
+    forward('/__devtools/__ws')
+    expect(upgrade).not.toHaveBeenCalled()
+    forward('/_ws')
+    expect(upgrade).toHaveBeenCalledOnce()
   })
 
-  it('leaves the SSR server, an existing httpServer, and a missing listener alone', () => {
+  it('leaves the SSR server, an existing httpServer, and a missing or non-server listener alone', () => {
     expect(setup({ ssr: true }).server.httpServer).toBeNull()
     const existing = createHttpsServer()
     expect(setup({ httpServer: existing }).server.httpServer).toBe(existing)
     expect(setup({ listener: undefined }).server.httpServer).toBeNull()
+    expect(setup({ listener: {} }).server.httpServer).toBeNull()
   })
 })
