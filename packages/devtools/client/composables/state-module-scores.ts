@@ -1,16 +1,4 @@
-import { watchDebounced } from '@vueuse/core'
-import { computed, ref } from 'vue'
-import { useInstalledModules } from './state-modules'
-
 export type ModuleStatus = 'optimal' | 'stable' | 'degraded' | 'critical'
-
-export interface ModuleScore {
-  name: string
-  npm: string
-  score: number
-  status: ModuleStatus
-  lastUpdated: string | null
-}
 
 // Version-specific score from nuxt.care /api/v1/score?slim=true
 export interface VersionScoreSlim {
@@ -24,18 +12,11 @@ export interface VersionScoreSlim {
   status: ModuleStatus
   latestStatus: ModuleStatus | null
   recommendation: 'upgrade' | 'ok' | 'avoid'
-  // Current version details
   deprecated: boolean
   vulnCount: number
   hasTests: boolean
   hasTypes: boolean
   daysSincePublish: number | null
-  // Latest version details
-  latestDeprecated: boolean | null
-  latestVulnCount: number | null
-  latestHasTests: boolean | null
-  latestHasTypes: boolean | null
-  // Repo-level info
   ciPassing: boolean | null
 }
 
@@ -47,16 +28,14 @@ export const statusColors: Record<ModuleStatus, string> = {
   critical: '#ef4444',
 }
 
-// Age formatting helpers
-export function formatAge(days: number | null | undefined, withSuffix = false): string {
+export function formatAge(days: number | null | undefined): string {
   if (days == null)
     return '?'
-  const suffix = withSuffix ? ' ago' : ''
   if (days < 30)
-    return `${days}d${suffix}`
+    return `${days}d ago`
   if (days < 365)
-    return `${Math.floor(days / 30)}mo${suffix}`
-  return `${Math.floor(days / 365)}y${suffix}`
+    return `${Math.floor(days / 30)}mo ago`
+  return `${Math.floor(days / 365)}y ago`
 }
 
 export function getAgeColor(days: number | null | undefined): string {
@@ -69,55 +48,94 @@ export function getAgeColor(days: number | null | undefined): string {
   return 'text-red-400'
 }
 
-const API_BASE = 'https://nuxt.care/api/v1/modules/'
-const scores = ref<Map<string, ModuleScore>>(new Map())
-const fetched = new Set<string>()
-const loading = ref(false)
+interface InFlightEntry {
+  controller: AbortController
+  subscribers: number
+  promise: Promise<VersionScoreSlim | null>
+}
 
-export function useModuleScores() {
-  const installedModules = useInstalledModules()
+const API_BASE = 'https://nuxt.care/api/v1'
+const scoreCache = new Map<string, VersionScoreSlim | null>()
+const inFlight = new Map<string, InFlightEntry>()
 
-  const npmNames = computed(() =>
-    installedModules.value
-      .map(m => m.info?.npm || m.name)
-      .filter((name): name is string => !!name && !name.startsWith('.')),
-  )
+function getCacheKey(npm: string, version: string) {
+  return `${npm}@${version}`
+}
 
-  watchDebounced(npmNames, async (names) => {
-    // Only fetch modules we haven't fetched yet
-    const missing = names.filter(name => !fetched.has(name))
-    if (!missing.length)
-      return
+export function getCachedModuleScore(npm: string, version = 'latest'): VersionScoreSlim | null | undefined {
+  return scoreCache.get(getCacheKey(npm, version))
+}
 
-    missing.forEach(name => fetched.add(name))
-    loading.value = true
+export function clearModuleScoreCache() {
+  for (const entry of inFlight.values())
+    entry.controller.abort()
+  inFlight.clear()
+  scoreCache.clear()
+}
 
-    try {
-      const params = new URLSearchParams([
-        ['slim', 'true'],
-        ...missing.map(name => ['package', name]),
-      ])
+export async function fetchModuleScore(
+  npm: string,
+  version = 'latest',
+  signal?: AbortSignal,
+): Promise<VersionScoreSlim | null> {
+  const key = getCacheKey(npm, version)
+  if (scoreCache.has(key))
+    return scoreCache.get(key) ?? null
+  if (signal?.aborted)
+    return null
 
-      const response = await $fetch<ModuleScore[]>(`${API_BASE}?${params}`)
+  let entry = inFlight.get(key)
+  if (!entry) {
+    const controller = new AbortController()
+    const promise = (async (): Promise<VersionScoreSlim | null> => {
+      try {
+        const params = new URLSearchParams({
+          package: npm,
+          version,
+          slim: 'true',
+        })
+        const res = await fetch(`${API_BASE}/score?${params}`, {
+          signal: controller.signal,
+        })
+        if (!res.ok) {
+          scoreCache.set(key, null)
+          return null
+        }
+        const data = await res.json() as VersionScoreSlim
+        if (typeof data?.score !== 'number') {
+          scoreCache.set(key, null)
+          return null
+        }
+        scoreCache.set(key, data)
+        return data
+      }
+      catch {
+        if (!controller.signal.aborted)
+          scoreCache.set(key, null)
+        return null
+      }
+      finally {
+        inFlight.delete(key)
+      }
+    })()
 
-      // Merge with existing scores
-      for (const item of response)
-        scores.value.set(item.npm, item)
-    }
-    catch (e: any) {
-      // Only block retry for CORS or rate limit, allow retry for other errors
-      const isCors = e?.message?.includes('NetworkError') || e?.message?.includes('CORS')
-      const isRateLimit = (e?.response?.status ?? e?.status) === 429
+    entry = { controller, subscribers: 0, promise }
+    inFlight.set(key, entry)
+  }
 
-      if (!isCors && !isRateLimit)
-        missing.forEach(name => fetched.delete(name))
+  entry.subscribers++
+  const onAbort = () => {
+    entry.subscribers--
+    if (entry.subscribers <= 0)
+      entry.controller.abort()
+  }
+  signal?.addEventListener('abort', onAbort, { once: true })
 
-      console.warn('[DevTools] Failed to fetch module scores:', e)
-    }
-    finally {
-      loading.value = false
-    }
-  }, { debounce: 300, immediate: true })
-
-  return { scores, loading }
+  try {
+    const result = await entry.promise
+    return signal?.aborted ? null : result
+  }
+  finally {
+    signal?.removeEventListener('abort', onAbort)
+  }
 }
