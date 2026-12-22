@@ -236,7 +236,7 @@ export function setupGeneralRPC({
       }
     },
     async enablePages() {
-      const baseDir = nuxt.options.future.compatibilityVersion === 4
+      const baseDir = Number(nuxt.options.future.compatibilityVersion) === 4
         ? nuxt.options.dir.app
         : nuxt.options.srcDir
       const pathApp = join(baseDir, 'app.vue')

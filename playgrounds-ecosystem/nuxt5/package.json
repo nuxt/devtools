@@ -14,7 +14,10 @@
     "@nuxt/devtools-onboard": "file:.tarballs/nuxt-devtools-onboard.tgz"
   },
   "devDependencies": {
-    "@types/node": "^26.6.1",
-    "nuxt": "npm:nuxt-nightly@5x"
+    "@types/node": "catalog:types",
+    "nitro": "catalog:buildtools",
+    "nuxt": "catalog:buildtools",
+    "vue": "catalog:frontend",
+    "vue-router": "catalog:frontend"
   }
 }

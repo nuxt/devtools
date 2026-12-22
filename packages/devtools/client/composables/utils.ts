@@ -171,7 +171,7 @@ export function reloadPage() {
   location.reload()
 }
 
-export function useNuxtCompatibilityVersion() {
+export function useNuxtCompatibilityVersion(): number | undefined {
   const config = useServerConfig()
   return config.value?.future.compatibilityVersion
 }

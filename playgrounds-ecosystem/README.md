@@ -7,7 +7,7 @@ copy) against real apps. Opt-in: none of them are in the root
 | Directory | What it is |
 | --- | --- |
 | [`nuxt4/`](./nuxt4/) | DevTools on **Nuxt 4** (Nitro v2 / `nitropack`). |
-| [`nuxt5/`](./nuxt5/) | DevTools on **Nuxt 5** nightly (Nitro v3 / `nitro`). |
+| [`nuxt5/`](./nuxt5/) | DevTools on **Nuxt 5** (Nitro v3 / `nitro`). |
 | [`modules/`](./modules/) | Combined app dogfooding eight ecosystem modules' DevTools tabs on Nuxt 4, plus a module on the published `@nuxt/devtools-kit` v3. |
 | [`tests/`](./tests/) | Opt-in Playwright suite that drives `modules/`'s DevTools tabs. |
 | [`scripts/`](./scripts/) | `pack-local.mjs` (packs DevTools tarballs), `check-dev-boot.mjs`, `check-nitro-type-resolution.mjs`. |
@@ -186,7 +186,7 @@ node playgrounds-ecosystem/scripts/check-nitro-type-resolution.mjs
 `.github/workflows/nuxt4-smoke.yml` runs on every push to `main` and every
 pull request: root build → pack the tarballs → install the `nuxt4/` playground
 → `typecheck` → `build` → `check-dev-boot.mjs`. The monorepo itself develops
-against the Nuxt 5 nightly, so this is the one place the default CI path runs
+against Nuxt 5, so this is the one place the default CI path runs
 DevTools on Nuxt 4 / Nitro v2.
 
 `.github/workflows/ecosystem-playground.yml` runs weekly and on

@@ -127,7 +127,7 @@ export async function enableModule(options: ModuleOptions, nuxt: Nuxt) {
 
   // See #980
   if (nuxt.options.dev) {
-    nuxt.options.vite.optimizeDeps ||= {}
+    nuxt.options.vite.optimizeDeps ||= { include: [], exclude: [] }
     nuxt.options.vite.optimizeDeps.include ||= []
     // Resolve from this module's own location so the entries work whether
     // `@nuxt/devtools` is a direct dependency or nested under `nuxt`.

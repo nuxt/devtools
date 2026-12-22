@@ -18,12 +18,10 @@ export default defineNuxtModule({
     nuxt.options.imports.transform ||= {}
     nuxt.options.imports.transform.include = [VUE_FILE_RE, MD_FILE_RE]
 
-    // @ts-expect-error any
     nuxt.options.components.transform ||= {}
-    // @ts-expect-error any
     nuxt.options.components.transform.include = [VUE_FILE_RE, MD_FILE_RE]
 
-    nuxt.options.vite.vue ||= {}
+    nuxt.options.vite.vue ||= { template: {}, script: {} }
     nuxt.options.vite.vue.include = [VUE_FILE_RE, MD_FILE_RE]
 
     nuxt.options.extensions.push('.md')
