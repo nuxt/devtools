@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { homedir, platform } from 'node:os'
 import { dirname } from 'node:path'
 import { hash } from 'devframe/utils/hash'
 import { join } from 'pathe'
@@ -10,12 +10,43 @@ interface LocalOptionSearchOptions {
   key?: string | boolean
 }
 
-export function getHomeDir() {
-  return process.env.XDG_CONFIG_HOME || homedir()
+export function getOptionsDir() {
+  if (process.env.XDG_CONFIG_HOME)
+    return join(process.env.XDG_CONFIG_HOME, 'nuxt/devtools')
+
+  const osPlatform = platform()
+  // Keep ~/.nuxt/devtools on non-XDG platforms when XDG_CONFIG_HOME is unset
+  if (osPlatform === 'win32' || osPlatform === 'darwin' || osPlatform === 'haiku')
+    return join(homedir(), '.nuxt/devtools')
+
+  // https://specifications.freedesktop.org/basedir/latest/#variables
+  return join(homedir(), '.config', 'nuxt/devtools')
+}
+
+/**
+ * The folder used before proper XDG support. Only read as a fallback,
+ * so existing users keep their settings after upgrading.
+ */
+export function getLegacyOptionsDir() {
+  return join(process.env.XDG_CONFIG_HOME || homedir(), '.nuxt/devtools')
+}
+
+/**
+ * Path of a file in the options folder. Falls back to the legacy folder
+ * when only the legacy file exists. New writes always go to `getOptionsDir()`.
+ */
+export function resolveOptionsFile(name: string) {
+  const filePath = join(getOptionsDir(), name)
+  if (existsSync(filePath))
+    return filePath
+  const legacyPath = join(getLegacyOptionsDir(), name)
+  if (legacyPath !== filePath && existsSync(legacyPath))
+    return legacyPath
+  return filePath
 }
 
 export async function readLocalOptions<T>(defaults: T, options: LocalOptionSearchOptions): Promise<T> {
-  const { filePath } = getOptionsFilepath(options)
+  const filePath = resolveOptionsFile(getOptionsFilepath(options).fileName)
 
   if (existsSync(filePath)) {
     try {
@@ -44,19 +75,25 @@ function getOptionsFilepath(options: LocalOptionSearchOptions) {
   else
     hashedKey = hash(options.root)
 
-  const home = getHomeDir()
-  const filePath = join(home, '.nuxt/devtools', `${hashedKey}.json`)
+  const fileName = `${hashedKey}.json`
 
   return {
-    filePath,
+    filePath: join(getOptionsDir(), fileName),
+    fileName,
     hashedKey,
   }
 }
 
 export async function clearLocalOptions(options: LocalOptionSearchOptions) {
-  const { filePath } = getOptionsFilepath(options)
-  if (existsSync(filePath))
-    await fs.unlink(filePath)
+  const { filePath, fileName } = getOptionsFilepath(options)
+  // Also remove the legacy file, otherwise reading would fall back to it
+  for (const path of new Set([
+    filePath,
+    join(getLegacyOptionsDir(), fileName),
+  ])) {
+    if (existsSync(path))
+      await fs.unlink(path)
+  }
 }
 
 export async function writeLocalOptions<T>(settings: T, options: LocalOptionSearchOptions) {
