@@ -89,9 +89,8 @@ export async function enableModule(options: ModuleOptions, nuxt: Nuxt) {
   // both the Vite 8.3+ integration and the manual `DevTools()` plugin see them.
   const viteDevToolsDefaults: DevToolsConfig = {}
 
-  // `disableAuthorization` disables the Vite DevTools client-auth prompt. The
-  // resolved value is used (default `isSandboxed`), so sandboxes keep
-  // auto-bypassing the prompt.
+  // `disableAuthorization` disables the Vite DevTools client-auth prompt when
+  // explicitly opted into (default `false`).
   if (options.disableAuthorization)
     viteDevToolsDefaults.clientAuth = false
 

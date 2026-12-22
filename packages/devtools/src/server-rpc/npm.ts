@@ -10,6 +10,60 @@ import { removeNuxtModuleFromCode } from '../utils/nuxt-config'
 import { createUniqueSessionId } from '../utils/session-id'
 import { broadcastTerminalExit } from './terminals'
 
+const NPM_PACKAGE_NAME_RE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/
+const ALLOWED_NPM_COMMANDS = new Set<NpmCommandType>(['install', 'update', 'uninstall'])
+
+function formatInvalidInput(value: unknown) {
+  return typeof value === 'string'
+    ? JSON.stringify(value)
+    : typeof value
+}
+
+export function isValidNpmPackageName(name: unknown): name is string {
+  return typeof name === 'string'
+    && name.length >= 1
+    && name.length <= 214
+    && !name.includes('..')
+    && NPM_PACKAGE_NAME_RE.test(name)
+}
+
+export function assertValidNpmPackageName(name: unknown): asserts name is string {
+  if (!isValidNpmPackageName(name))
+    throw new Error(`[Nuxt DevTools] Invalid npm package name: ${formatInvalidInput(name)}`)
+}
+
+export function assertValidNpmCommand(command: unknown): asserts command is NpmCommandType {
+  if (typeof command !== 'string' || !ALLOWED_NPM_COMMANDS.has(command as NpmCommandType))
+    throw new Error(`[Nuxt DevTools] Invalid npm command: ${formatInvalidInput(command)}`)
+}
+
+function isYarnBerry(agent: DetectResult | null) {
+  return agent?.name === 'yarn' && !agent.version?.startsWith('1.')
+}
+
+function supportsIgnoreScriptsFlag(agent: DetectResult | null, command: NpmCommandType) {
+  const name = agent?.name || 'npm'
+  if (name === 'npm' || name === 'bun')
+    return true
+  if (name === 'yarn')
+    return !isYarnBerry(agent)
+  if (name === 'pnpm')
+    return command !== 'uninstall'
+  return false
+}
+
+function getNpmProcessEnv(agent: DetectResult | null): Record<string, string> | undefined {
+  if (isYarnBerry(agent))
+    return { YARN_ENABLE_SCRIPTS: '0' }
+  if (agent?.name === 'pnpm') {
+    return {
+      // pnpm <=10 reads `npm_config_*`, pnpm 11+ reads `pnpm_config_*`.
+      npm_config_ignore_scripts: 'true',
+      pnpm_config_ignore_scripts: 'true',
+    }
+  }
+}
+
 export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
   const { nuxt } = ctx
 
@@ -27,13 +81,33 @@ export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
     return detectPromise
   }
 
+  async function startNpmProcess(
+    commands: string[],
+    terminal: { id: string, title: string, icon: string },
+  ) {
+    const agent = await getPackageManager()
+    const env = getNpmProcessEnv(agent)
+    // `startChildProcess` merges `process.env` via `tinyexec`.
+    return getTerminals().startChildProcess({
+      command: commands[0]!,
+      args: commands.slice(1),
+      ...(env && { env }),
+    }, terminal)
+  }
+
   async function getNpmCommand(command: NpmCommandType, packageName: string, options: NpmCommandOptions = {}) {
+    assertValidNpmCommand(command)
+    assertValidNpmPackageName(packageName)
+
     const {
       dev = true,
     } = options
     const agent = await getPackageManager()
 
     const name = agent?.name || 'npm'
+    const ignoreScriptsFlag = supportsIgnoreScriptsFlag(agent, command)
+      ? '--ignore-scripts'
+      : ''
 
     if (command === 'install' || command === 'update') {
       return [
@@ -43,10 +117,7 @@ export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
           : 'add',
         `${packageName}@latest`,
         dev ? '-D' : '',
-        // In yarn berry, `--ignore-scripts` is removed
-        (name === 'yarn' && !agent?.version?.startsWith('1.'))
-          ? ''
-          : '--ignore-scripts',
+        ignoreScriptsFlag,
       ].filter(Boolean)
     }
 
@@ -57,6 +128,7 @@ export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
           ? 'uninstall'
           : 'remove',
         packageName,
+        ignoreScriptsFlag,
       ].filter(Boolean)
     }
   }
@@ -71,10 +143,7 @@ export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
     // would collide (`DF8200`) on the next update.
     const processId = createUniqueSessionId(`npm:${command}:${packageName}`)
 
-    const session = await getTerminals().startChildProcess({
-      command: args[0]!,
-      args: args.slice(1),
-    }, {
+    const session = await startNpmProcess(args, {
       id: processId,
       title: `${command} ${packageName}`,
       icon: 'i-logos-npm-icon',
@@ -97,7 +166,8 @@ export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
   let latestGenerated: string | null = null
 
   return {
-    checkForUpdateFor(name: string) {
+    async checkForUpdateFor(name: string) {
+      assertValidNpmPackageName(name)
       if (!updatesPromise.has(name))
         updatesPromise.set(name, checkForUpdateOf(name, undefined, nuxt))
       return updatesPromise.get(name)!
@@ -130,10 +200,7 @@ export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
         latestGenerated = generated // cache the latest generated config
         installSet.add(name)
 
-        const session = await getTerminals().startChildProcess({
-          command: commands[0]!,
-          args: commands.slice(1),
-        }, {
+        const session = await startNpmProcess(commands, {
           id: processId,
           title: `Install ${name}`,
           icon: 'carbon:intent-request-create',
@@ -193,10 +260,7 @@ export function setupNpmRPC(ctx: NuxtDevtoolsServerContext) {
       const processId = sessionId ?? createUniqueSessionId(`nuxt:remove-module:${name}`)
 
       if (!dry) {
-        const session = await getTerminals().startChildProcess({
-          command: commands[0]!,
-          args: commands.slice(1),
-        }, {
+        const session = await startNpmProcess(commands, {
           id: processId,
           title: `Uninstall ${name}`,
           icon: 'carbon:intent-request-uninstall',

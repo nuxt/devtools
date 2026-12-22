@@ -1,7 +1,4 @@
 import type { ModuleOptions, NuxtDevToolsOptions } from './types'
-import { provider } from 'std-env'
-
-const isSandboxed = provider === 'stackblitz' || provider === 'codesandbox'
 
 export const defaultOptions: ModuleOptions = {
   enabled: true,
@@ -12,7 +9,7 @@ export const defaultOptions: ModuleOptions = {
   codeServer: {
     enabled: true,
   },
-  disableAuthorization: isSandboxed,
+  disableAuthorization: false,
 }
 
 // Nitro's experimental `tasks` feature toggles the default `serverTasks.enabled`

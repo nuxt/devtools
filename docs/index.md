@@ -71,7 +71,7 @@ export default defineNuxtConfig({
 
 Run `nuxt dev` and open your app in the browser. Click the **Nuxt** button in the Vite DevTools dock at the bottom of the page, or press :kbd{value="Shift"} + :kbd{value="Alt"} / :kbd{value="⇧ Shift"} + :kbd{value="⌥ Option"} + :kbd{value="D"}, to toggle the panel.
 
-Vite DevTools can run commands and read files on your machine, so the first time you open it, it asks you to **authorize the browser** with the code printed in the terminal running `nuxt dev`. The prompt is skipped in sandboxes such as StackBlitz and CodeSandbox. To skip it elsewhere, set `devtools.disableAuthorization: true`; only do this on a machine you trust, as any browser that reaches the dev server then gets access.
+Vite DevTools can run commands and read files on your machine, so the first time you open it, it asks you to **authorize the browser** with the code printed in the terminal running `nuxt dev`. To skip the prompt, set `devtools.disableAuthorization: true`; only do this on a machine you trust, as any browser that reaches the dev server then gets access.
 
 ## Module Options
 
@@ -100,7 +100,7 @@ export default defineNuxtConfig({
 | `codeServer`              |          | [Code Server](/modules/devtools/features#code-server) options; `codeServer.enabled: false` removes it.        |
 | `timeline`                |          | [Timeline](/modules/devtools/features#timeline) options; `timeline.enabled` defaults to `false`.              |
 | `assets.uploadExtensions` |          | File extensions the [Assets](/modules/devtools/features#assets) panel accepts for upload, or `'*'` for any.   |
-| `disableAuthorization`    |          | Skip the browser authorization prompt. On by default in sandboxes.                                            |
+| `disableAuthorization`    | `false`  | Skip the browser authorization prompt. Only enable in trusted environments.                                   |
 | `mcp`                     | `'auto'` | Expose the Vite DevTools [MCP](https://modelcontextprotocol.io) endpoint for AI agents; `false` turns it off. |
 | `telemetry`               |          | Anonymous telemetry. Follows your Nuxt telemetry setting; set to `false` to opt out.                          |
 
