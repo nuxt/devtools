@@ -1,4 +1,4 @@
-// Per-major DevTools dogfooding playground — Nuxt 5 (nightly).
+// Per-major DevTools dogfooding playground — Nuxt 5 (alpha.0).
 //
 // A SEALED pnpm workspace (own lockfile) that installs this repo's own
 // `@nuxt/devtools` from a packed tarball — the real npm install path, from
