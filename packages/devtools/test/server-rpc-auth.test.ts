@@ -2,7 +2,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHooks } from 'hookable'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setupGeneralRPC } from '../src/server-rpc/general'
 import { setupOptionsRPC } from '../src/server-rpc/options'
 
@@ -95,5 +95,30 @@ describe('general rpc auth', () => {
       .resolves
       .toBe(false)
     expect(ensureDevAuthToken).toHaveBeenCalledWith(VALID_TOKEN)
+  })
+})
+
+describe('defaultOptions.disableAuthorization', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('defaults to false', async () => {
+    vi.resetModules()
+    const { defaultOptions } = await import('../src/constant')
+    expect(defaultOptions.disableAuthorization).toBe(false)
+  })
+
+  it.each([
+    ['StackBlitz', { STACKBLITZ: '1', SHELL: '/bin/jsh' }],
+    ['CodeSandbox SSE', { CODESANDBOX_SSE: 'true' }],
+    ['CodeSandbox Host', { CODESANDBOX_HOST: 'example.csb.app' }],
+  ])('remains false even when %s env vars are present', async (_label, envVars) => {
+    for (const [key, value] of Object.entries(envVars))
+      vi.stubEnv(key, value)
+    vi.resetModules()
+    const { defaultOptions } = await import('../src/constant')
+    expect(defaultOptions.disableAuthorization).toBe(false)
   })
 })

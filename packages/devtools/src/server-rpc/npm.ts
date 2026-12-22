@@ -11,6 +11,28 @@ import { join } from 'pathe'
 import { checkForUpdateOf } from '../npm'
 import { magicastGuard } from '../utils/magicast'
 
+const MAX_NPM_PACKAGE_NAME_LENGTH = 214
+const VALID_NPM_PACKAGE_NAME_RE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/
+const ALLOWED_NPM_COMMANDS = new Set<NpmCommandType>(['install', 'update', 'uninstall'])
+
+export function isValidNpmPackageName(name: unknown): name is string {
+  return typeof name === 'string'
+    && name.length > 0
+    && name.length <= MAX_NPM_PACKAGE_NAME_LENGTH
+    && !name.includes('..')
+    && VALID_NPM_PACKAGE_NAME_RE.test(name)
+}
+
+export function assertValidNpmPackageName(name: unknown): asserts name is string {
+  if (!isValidNpmPackageName(name))
+    throw new Error(`[Nuxt DevTools] Invalid npm package name: ${typeof name === 'string' ? JSON.stringify(name) : typeof name}`)
+}
+
+export function assertValidNpmCommand(command: unknown): asserts command is NpmCommandType {
+  if (typeof command !== 'string' || !ALLOWED_NPM_COMMANDS.has(command as NpmCommandType))
+    throw new Error(`[Nuxt DevTools] Invalid npm command: ${typeof command === 'string' ? JSON.stringify(command) : typeof command}`)
+}
+
 export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerContext) {
   let detectPromise: Promise<DetectResult | null> | undefined
   const updatesPromise = new Map<string, Promise<PackageUpdateInfo | undefined>>()
@@ -20,7 +42,26 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
     return detectPromise
   }
 
+  async function startNpmSubprocess(commands: string[], tabOptions: Parameters<typeof startSubprocess>[1]) {
+    const detected = await getPackageManager()
+    const [command, ...args] = commands
+    let env: Record<string, string> | undefined
+    if (detected?.agent === 'yarn@berry' && command === 'yarn')
+      env = { YARN_ENABLE_SCRIPTS: '0' }
+    else if ((command === 'pnpm' || command === 'rush-pnpm') && args[0] === 'remove')
+      env = { pnpm_config_ignore_scripts: 'true', npm_config_ignore_scripts: 'true' }
+
+    return startSubprocess({
+      command: command!,
+      args,
+      ...(env ? { env } : {}),
+    }, tabOptions)
+  }
+
   async function getNpmCommand(command: NpmCommandType, packageName: string, options: NpmCommandOptions = {}) {
+    assertValidNpmCommand(command)
+    assertValidNpmPackageName(packageName)
+
     const {
       dev = true,
       global = (packageName === '@nuxt/devtools' && isInstalledGlobally),
@@ -37,27 +78,31 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
       : []
 
     // TODO: smartly detect dev/global installs as default
-    if (command === 'install' || command === 'update') {
-      const resolved = global
+    const resolved = command === 'uninstall'
+      ? resolveCommand(agent, global ? 'global_uninstall' : 'uninstall', [name])
+      : global
         ? resolveCommand(agent, 'global', [`${name}@latest`])
         : resolveCommand(agent, 'add', [`${name}@latest`, ...dev ? ['-D'] : []])
-      if (!resolved)
-        return
-      return [
-        resolved.command,
-        ...resolved.args,
-        ...pnpmFlags,
-        // In yarn berry, `--ignore-scripts` is removed
-        agent === 'yarn@berry' ? '' : '--ignore-scripts',
-      ].filter(Boolean)
-    }
 
-    if (command === 'uninstall') {
-      const resolved = resolveCommand(agent, global ? 'global_uninstall' : 'uninstall', [name])
-      if (!resolved)
-        return
-      return [resolved.command, ...resolved.args, ...pnpmFlags]
-    }
+    if (!resolved)
+      return
+
+    // Determine script-control flags from the resolved command:
+    // - Deno blocks npm lifecycle scripts by default and does not accept `--ignore-scripts`.
+    // - Yarn Berry removed `--ignore-scripts` (handled via `YARN_ENABLE_SCRIPTS=0` in subprocess env),
+    //   whereas Yarn Berry global commands resolve to `npm`, which requires `--ignore-scripts`.
+    // - `pnpm remove` rejects `--ignore-scripts` on pnpm 10+ (handled via `pnpm_config_ignore_scripts=true` / `npm_config_ignore_scripts=true` in subprocess env).
+    const omitIgnoreScriptsFlag = resolved.command === 'deno'
+      || (agent === 'yarn@berry' && resolved.command === 'yarn')
+      || ((resolved.command === 'pnpm' || resolved.command === 'rush-pnpm') && command === 'uninstall')
+    const ignoreScriptsFlags = omitIgnoreScriptsFlag ? [] : ['--ignore-scripts']
+
+    return [
+      resolved.command,
+      ...resolved.args,
+      ...pnpmFlags,
+      ...ignoreScriptsFlags,
+    ]
   }
 
   async function runNpmCommand(command: NpmCommandType, packageName: string, options: NpmCommandOptions = {}) {
@@ -68,10 +113,7 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
 
     const processId = `npm:${command}:${packageName}`
 
-    startSubprocess({
-      command: args[0]!,
-      args: args.slice(1),
-    }, {
+    await startNpmSubprocess(args, {
       id: processId,
       name: `${command} ${packageName}`,
       icon: 'i-logos-npm-icon',
@@ -87,7 +129,8 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
   let latestGenerated: string | null = null
 
   return {
-    checkForUpdateFor(name: string) {
+    async checkForUpdateFor(name: string) {
+      assertValidNpmPackageName(name)
       if (!updatesPromise.has(name))
         updatesPromise.set(name, checkForUpdateOf(name, undefined, nuxt))
       return updatesPromise.get(name)!
@@ -120,10 +163,7 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
         latestGenerated = generated // cache the latest generated config
         installSet.add(name)
 
-        const process = startSubprocess({
-          command: commands[0]!,
-          args: commands.slice(1),
-        }, {
+        const process = await startNpmSubprocess(commands, {
           id: processId,
           name: `Install ${name}`,
           icon: 'carbon:intent-request-create',
@@ -185,10 +225,7 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
       const processId = `nuxt:remove-module:${name}`
 
       if (!dry) {
-        const process = startSubprocess({
-          command: commands[0]!,
-          args: commands.slice(1),
-        }, {
+        const process = await startNpmSubprocess(commands, {
           id: processId,
           name: `Uninstall ${name}`,
           icon: 'carbon:intent-request-uninstall',
