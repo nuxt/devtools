@@ -1,7 +1,8 @@
 import type { NuxtDevtoolsClient, NuxtDevtoolsHostClient, NuxtDevtoolsIframeClient } from '@nuxt/devtools-kit/types'
 import type { DevToolsRpcClient } from '@vitejs/devtools-kit/client'
 import type { ComputedRef } from 'vue'
-import type { useRoute, useRouter } from '#imports'
+import type { Router } from 'vue-router'
+import type { useRoute } from '#imports'
 import { usePreferredDark } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useState } from '#imports'
@@ -34,7 +35,7 @@ export function useClientRoute(): ComputedRef<ReturnType<typeof useRoute>> {
   return computed(() => client.value?.nuxt.vueApp.config.globalProperties?.$route)
 }
 
-export function useClientRouter(): ComputedRef<ReturnType<typeof useRouter>> {
+export function useClientRouter(): ComputedRef<Router> {
   const client = useClient()
   return computed(() => client.value?.nuxt.vueApp.config.globalProperties?.$router)
 }

@@ -21,7 +21,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "pnpm dev:prepare && pnpm build:module",
+    "build": "pnpm dev:prepare && pnpm build:module && nuxt prepare client",
     "build:client": "nuxi generate client && node scripts/copy-client.mjs",
     "build:module": "nuxt-build-module build",
     "stub": "nuxt-build-module build --stub",
