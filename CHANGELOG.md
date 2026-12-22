@@ -1,3 +1,14 @@
+## [3.4.5](https://github.com/nuxt/devtools/compare/v3.4.4...v3.4.5) (2026-12-22)
+
+
+### Bug Fixes
+
+* **devtools:** harden auth default and npm RPC validation (v3) ([#1196](https://github.com/nuxt/devtools/issues/1196)) ([cffc8a5](https://github.com/nuxt/devtools/commit/cffc8a57703bd72c428c4d397a78fb572a071118))
+* **devtools:** persist the selected theme across reloads ([#1135](https://github.com/nuxt/devtools/issues/1135)) ([2845de8](https://github.com/nuxt/devtools/commit/2845de8422c89e06a3f3a946b7463de2bef3c82f)), closes [#970](https://github.com/nuxt/devtools/issues/970)
+* **devtools:** resolve open-in-editor paths against the workspace root ([#1165](https://github.com/nuxt/devtools/issues/1165)) ([e281415](https://github.com/nuxt/devtools/commit/e281415ec2450706dffb9cc89f421c93a3387942))
+
+
+
 ## [3.4.4](https://github.com/nuxt/devtools/compare/v3.4.3...v3.4.4) (2026-10-19)
 
 
