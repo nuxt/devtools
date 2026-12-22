@@ -49,9 +49,17 @@ describe('getOptionsDir', () => {
     expect(getLegacyOptionsDir()).toBe(join(xdg, '.nuxt/devtools'))
   })
 
-  it('keeps ~/.nuxt/devtools on macOS', () => {
+  it('keeps ~/.nuxt/devtools on macOS when XDG_CONFIG_HOME is unset', () => {
     os.platform = 'darwin'
     expect(getOptionsDir()).toBe(join(home, '.nuxt/devtools'))
+  })
+
+  it('respects XDG_CONFIG_HOME on macOS and Windows when explicitly set', () => {
+    vi.stubEnv('XDG_CONFIG_HOME', xdg)
+    os.platform = 'darwin'
+    expect(getOptionsDir()).toBe(join(xdg, 'nuxt/devtools'))
+    os.platform = 'win32'
+    expect(getOptionsDir()).toBe(join(xdg, 'nuxt/devtools'))
   })
 })
 

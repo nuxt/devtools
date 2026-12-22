@@ -11,17 +11,16 @@ interface LocalOptionSearchOptions {
 }
 
 export function getOptionsDir() {
-  const osPlatform = platform()
+  if (process.env.XDG_CONFIG_HOME)
+    return join(process.env.XDG_CONFIG_HOME, 'nuxt/devtools')
 
-  // From research, there three are not trying to be XDG compliant. Leave it as before
-  if (osPlatform === 'win32' || osPlatform === 'darwin' || osPlatform === 'haiku') {
+  const osPlatform = platform()
+  // Keep ~/.nuxt/devtools on non-XDG platforms when XDG_CONFIG_HOME is unset
+  if (osPlatform === 'win32' || osPlatform === 'darwin' || osPlatform === 'haiku')
     return join(homedir(), '.nuxt/devtools')
-  }
 
   // https://specifications.freedesktop.org/basedir/latest/#variables
-  // Check if env var is set, otherwise fallback to $HOME/.config
-  const xdgBase = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-  return join(xdgBase, 'nuxt/devtools')
+  return join(homedir(), '.config', 'nuxt/devtools')
 }
 
 /**
@@ -41,9 +40,9 @@ export function resolveOptionsFile(name: string) {
   if (existsSync(filePath))
     return filePath
   const legacyPath = join(getLegacyOptionsDir(), name)
-  return existsSync(legacyPath)
-    ? legacyPath
-    : filePath
+  if (legacyPath !== filePath && existsSync(legacyPath))
+    return legacyPath
+  return filePath
 }
 
 export async function readLocalOptions<T>(defaults: T, options: LocalOptionSearchOptions): Promise<T> {
@@ -88,10 +87,10 @@ function getOptionsFilepath(options: LocalOptionSearchOptions) {
 export async function clearLocalOptions(options: LocalOptionSearchOptions) {
   const { filePath, fileName } = getOptionsFilepath(options)
   // Also remove the legacy file, otherwise reading would fall back to it
-  for (const path of [
+  for (const path of new Set([
     filePath,
     join(getLegacyOptionsDir(), fileName),
-  ]) {
+  ])) {
     if (existsSync(path))
       await fs.unlink(path)
   }
