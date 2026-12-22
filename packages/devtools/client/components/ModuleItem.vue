@@ -23,9 +23,10 @@ const data = computed(() => ({
         <FilepathItem :filepath="mod.entryPath" text-sm op50 hover="text-primary op100" />
       </div>
 
-      <!-- NPM Version bump -->
+      <!-- NPM Version + Health Score -->
       <NpmVersionCheck v-if="data.npm" :key="data.npm" :package-name="data.npm" :options="{ dev: true }">
         <template #default="{ info, update, state, id, restart }">
+          <ModuleScoreItem v-if="info?.current" :npm="data.npm" :version="info.current" />
           <button
             v-if="state === 'running'" flex="~ gap-2"
             animate-pulse items-center
