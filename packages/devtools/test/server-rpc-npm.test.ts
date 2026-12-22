@@ -279,7 +279,7 @@ describe('setupNpmRPC hardening', () => {
       }
     })
 
-    it('passes --ignore-scripts on pnpm install/update and uses npm_config_ignore_scripts on pnpm uninstall', async () => {
+    it('passes --ignore-scripts on pnpm install/update and sets pnpm/npm ignore-scripts env on pnpm uninstall', async () => {
       mockDetectedAgent('pnpm')
       const { rpc } = createNpmRPC(rootDir, nuxtConfigFile)
 
@@ -296,7 +296,7 @@ describe('setupNpmRPC hardening', () => {
       expect(startSubprocess).toHaveBeenLastCalledWith(
         expect.objectContaining({
           command: 'pnpm',
-          env: { npm_config_ignore_scripts: 'true' },
+          env: { pnpm_config_ignore_scripts: 'true', npm_config_ignore_scripts: 'true' },
         }),
         expect.objectContaining({
           id: 'npm:uninstall:@nuxt/eslint',
@@ -307,7 +307,7 @@ describe('setupNpmRPC hardening', () => {
       expect(startSubprocess).toHaveBeenLastCalledWith(
         expect.objectContaining({
           command: 'pnpm',
-          env: { npm_config_ignore_scripts: 'true' },
+          env: { pnpm_config_ignore_scripts: 'true', npm_config_ignore_scripts: 'true' },
         }),
         expect.objectContaining({
           id: 'nuxt:remove-module:@nuxt/eslint',

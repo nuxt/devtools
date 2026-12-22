@@ -49,7 +49,7 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
     if (detected?.agent === 'yarn@berry' && command === 'yarn')
       env = { YARN_ENABLE_SCRIPTS: '0' }
     else if ((command === 'pnpm' || command === 'rush-pnpm') && args[0] === 'remove')
-      env = { npm_config_ignore_scripts: 'true' }
+      env = { pnpm_config_ignore_scripts: 'true', npm_config_ignore_scripts: 'true' }
 
     return startSubprocess({
       command: command!,
@@ -91,7 +91,7 @@ export function setupNpmRPC({ nuxt, ensureDevAuthToken }: NuxtDevtoolsServerCont
     // - Deno blocks npm lifecycle scripts by default and does not accept `--ignore-scripts`.
     // - Yarn Berry removed `--ignore-scripts` (handled via `YARN_ENABLE_SCRIPTS=0` in subprocess env),
     //   whereas Yarn Berry global commands resolve to `npm`, which requires `--ignore-scripts`.
-    // - `pnpm remove` rejects `--ignore-scripts` on pnpm 10+ (handled via `npm_config_ignore_scripts=true` in subprocess env).
+    // - `pnpm remove` rejects `--ignore-scripts` on pnpm 10+ (handled via `pnpm_config_ignore_scripts=true` / `npm_config_ignore_scripts=true` in subprocess env).
     const omitIgnoreScriptsFlag = resolved.command === 'deno'
       || (agent === 'yarn@berry' && resolved.command === 'yarn')
       || ((resolved.command === 'pnpm' || resolved.command === 'rush-pnpm') && command === 'uninstall')
