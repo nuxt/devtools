@@ -11,14 +11,6 @@ export interface HookInfo {
   executions: number[]
 }
 
-export interface ImageMeta {
-  width: number
-  height: number
-  orientation?: number
-  type?: string
-  mimeType?: string
-}
-
 export interface PackageUpdateInfo {
   name: string
   current: string
@@ -32,7 +24,6 @@ export type NpmCommandType = 'install' | 'uninstall' | 'update'
 
 export interface NpmCommandOptions {
   dev?: boolean
-  global?: boolean
 }
 
 export interface AutoImportsWithMetadata {
@@ -197,25 +188,6 @@ export interface VueInspectorClient {
 
 export type VueInspectorData = VueInspectorClient['linkParams'] & Partial<VueInspectorClient['position']>
 
-export type AssetType = 'image' | 'font' | 'video' | 'audio' | 'text' | 'json' | 'other'
-
-export interface AssetInfo {
-  path: string
-  type: AssetType
-  publicPath: string
-  filePath: string
-  size: number
-  mtime: number
-  layer?: string
-}
-
-export interface AssetEntry {
-  path: string
-  content: string
-  encoding?: BufferEncoding
-  override?: boolean
-}
-
 export interface CodeSnippet {
   code: string
   lang: string
@@ -234,9 +206,15 @@ export interface ComponentWithRelationships {
   dependents?: string[]
 }
 
-export interface CodeServerOptions {
-  codeBinary: string
-  launchArg: string
-  licenseTermsArg: string
-  connectionTokenArg: string
+export interface VfsData {
+  rootDir: string
+  entries: {
+    id: string
+    path: string
+  }[]
+}
+
+export interface VfsFile {
+  id: string
+  content: string
 }

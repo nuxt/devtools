@@ -1,6 +1,6 @@
 import type { NuxtDevtoolsHostClient } from '@nuxt/devtools-kit/types'
-import { defineNuxtPlugin, useRouter } from '#imports'
 import { triggerRef } from 'vue'
+import { defineNuxtPlugin, useRouter } from '#imports'
 import { useClient } from '../composables/client'
 import { rpc } from '../composables/rpc'
 
@@ -45,18 +45,8 @@ export default defineNuxtPlugin(() => {
     }
   }
 
-  Object.defineProperty(window, '__NUXT_DEVTOOLS_VIEW__', {
-    value: {
-      setClient(_client) {
-        setupClient(_client)
-      },
-    } as typeof window['__NUXT_DEVTOOLS_VIEW__'],
-    enumerable: false,
-    configurable: true,
-  })
-
   connectParent()
-  setTimeout(() => connectParent(), 1000)
+  setTimeout(connectParent, 1000)
 
   router.afterEach(() => {
     const path = router.currentRoute.value?.path

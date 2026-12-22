@@ -28,12 +28,14 @@ export default defineNuxtModule<ModuleOptions>({
     addImportsDir(rPath('./composables'))
 
     // Standard components
-    addComponentsDir({ path: rPath('./components') })
+    addComponentsDir({
+      path: rPath('./components'),
+    })
 
     nuxt.options.css.unshift(rPath('assets/styles.css'))
 
     if (!options.dev)
-      nuxt.options.unocss = extendUnocssOptions(nuxt.options.unocss)
+      nuxt.options.unocss = extendUnocssOptions(nuxt.options.unocss || {})
 
     // eslint-disable-next-line ts/ban-ts-comment
     // @ts-ignore - module options

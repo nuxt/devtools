@@ -7,17 +7,28 @@ const props = withDefaults(defineProps<{
   keys?: string[]
   default?: any
   disabled?: boolean
+  /** Marks inputs that are not sent with the request */
+  skipped?: (item: any) => boolean
 }>(), {
   keys: () => [],
   disabled: false,
   default: () => ({}),
 })
-
 const emit = defineEmits<{ (...args: any): void }>()
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const TIME_RE = /^\d{2}:\d{2}$/
+const DATETIME_LOCAL_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+
 const params = useVModel(props, 'modelValue', emit, { passive: true })
 
 const filteredKeys = computed(() => {
-  return [...props.keys, 'active', 'key', 'value', 'type']
+  return [
+    ...props.keys,
+    'active',
+    'key',
+    'value',
+    'type',
+  ]
 })
 
 const keysObject = computed(() => {
@@ -27,7 +38,15 @@ const keysObject = computed(() => {
   return obj
 })
 
-const inputTypes = ['string', 'number', 'boolean', 'file', 'date', 'time', 'datetime-local']
+const inputTypes = [
+  'string',
+  'number',
+  'boolean',
+  'file',
+  'date',
+  'time',
+  'datetime-local',
+]
 
 function onFileInputChange(index: number | string, event: Event) {
   const target = event.target as HTMLInputElement
@@ -45,7 +64,9 @@ watch(() => params, (items) => {
   items.value.forEach((item: any) => {
     if (item.type === 'number' && typeof item.value !== 'number') {
       const parsed = Number.parseFloat(item.value)
-      item.value = Number.isNaN(parsed) ? 0 : parsed
+      item.value = Number.isNaN(parsed)
+        ? 0
+        : parsed
     }
     else if (item.type === 'boolean' && typeof item.value !== 'boolean') {
       item.value = true
@@ -53,13 +74,13 @@ watch(() => params, (items) => {
     else if (item.type === 'file' && typeof item.value !== 'object') {
       item.value = ''
     }
-    else if (item.type === 'date' && typeof item.value === 'string' && !item.value.match(/^\d{4}-\d{2}-\d{2}$/)) {
+    else if (item.type === 'date' && typeof item.value === 'string' && !DATE_RE.test(item.value)) {
       item.value = new Date().toISOString().slice(0, 10)
     }
-    else if (item.type === 'time' && typeof item.value === 'string' && !item.value.match(/^\d{2}:\d{2}$/)) {
+    else if (item.type === 'time' && typeof item.value === 'string' && !TIME_RE.test(item.value)) {
       item.value = new Date().toISOString().slice(11, 16)
     }
-    else if (item.type === 'datetime-local' && typeof item.value === 'string' && !item.value.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
+    else if (item.type === 'datetime-local' && typeof item.value === 'string' && !DATETIME_LOCAL_RE.test(item.value)) {
       item.value = new Date().toISOString().slice(0, 16)
     }
     else if (item.type === 'string') {
@@ -71,7 +92,12 @@ watch(() => params, (items) => {
 
 <template>
   <div p4 flex="~ col gap-4">
-    <div v-for="(item, index) in params" :key="index" flex="~ gap-2" justify-around>
+    <div
+      v-for="(item, index) in params" :key="index"
+      flex="~ gap-2" justify-around
+      :class="skipped?.(item) ? 'op40' : ''"
+      :title="skipped?.(item) ? 'Not sent with this request' : undefined"
+    >
       <slot name="input" :item="item" />
 
       <template v-for="key of filteredKeys" :key="key">

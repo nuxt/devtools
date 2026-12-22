@@ -2,7 +2,7 @@
 import type { InstalledModuleInfo } from '../../src/types'
 import type { VersionScoreSlim } from '~/composables/state-module-scores'
 import { computed, ref } from 'vue'
-import { useCurrentTerminalId } from '~/composables/state-routes'
+import { rpc } from '~/composables/rpc'
 
 const props = defineProps<{
   mod: InstalledModuleInfo
@@ -14,7 +14,6 @@ const data = computed(() => ({
   ...props.mod,
   ...staticInfo.value,
 }))
-const terminalId = useCurrentTerminalId()
 const healthDropdownShown = ref(false)
 const moduleScoreRef = ref<{ versionScore: VersionScoreSlim | null } | null>(null)
 </script>
@@ -32,15 +31,15 @@ const moduleScoreRef = ref<{ versionScore: VersionScoreSlim | null } | null>(nul
         <template #default="{ info, update, state, id, restart }">
           <!-- Health Score with installed version -->
           <ModuleScoreItem ref="moduleScoreRef" :npm="data.npm" :version="info?.current" />
-          <NuxtLink
+          <button
             v-if="state === 'running'" flex="~ gap-2"
             animate-pulse items-center
-            :to="id ? '/modules/terminals' : undefined"
-            @click="id ? terminalId = id : undefined"
+            :title="id ? 'Open the output in the Terminals dock' : undefined"
+            @click="id ? rpc.revealTerminal(id) : undefined"
           >
             <span i-carbon-circle-dash flex-none animate-spin text-lg op50 />
             <code text-sm op50>Upgrading...</code>
-          </NuxtLink>
+          </button>
           <div v-else-if="state === 'updated'" mx--2>
             <button
               flex="~ gap-2"

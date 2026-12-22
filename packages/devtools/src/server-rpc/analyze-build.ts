@@ -1,49 +1,102 @@
 import type { NuxtAnalyzeMeta } from '@nuxt/schema'
 import type { AnalyzeBuildMeta, NuxtDevtoolsServerContext, ServerFunctions } from '../types'
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
-import { startSubprocess } from '@nuxt/devtools-kit'
+import { promisify } from 'node:util'
 import { dirname, join } from 'pathe'
-import Git from 'simple-git'
 import { glob } from 'tinyglobby'
+import { createUniqueSessionId } from '../utils/session-id'
 
-export function setupAnalyzeBuildRPC({ nuxt, refresh, ensureDevAuthToken }: NuxtDevtoolsServerContext) {
+const execFileAsync = promisify(execFile)
+
+const COLON_RE = /:/g
+
+export function setupAnalyzeBuildRPC(ctx: NuxtDevtoolsServerContext) {
+  const { nuxt, refresh } = ctx
   let builds: AnalyzeBuildMeta[] = []
   let promise: Promise<any> | undefined
   let initalized: Promise<any> | undefined
+  // The unique id of the terminal session for the run currently in flight, so
+  // the client can reveal it and derive its "Building…" state from the refreshed
+  // `getAnalyzeBuildInfo` payload (no `onTerminalExit` needed).
+  let activeSessionId: string | undefined
 
-  const processId = 'devtools:analyze-build'
   const devtoolsAnalyzeDir = join(nuxt.options.rootDir, 'node_modules/.cache/nuxt-devtools/analyze')
 
   async function startAnalyzeBuild(name: string) {
     if (promise)
       throw new Error('[Nuxt DevTools] A building process is already running')
 
-    const result = startSubprocess({
+    const kit = ctx.devtoolsKit
+    if (!kit)
+      throw new Error('[Nuxt DevTools] Vite DevTools kit is not connected yet.')
+
+    // A fresh id per run — completed sessions linger in the dock, so a fixed id
+    // would collide (`DF8200`) on the next build.
+    const sessionId = createUniqueSessionId('devtools:analyze-build')
+    activeSessionId = sessionId
+
+    const session = await kit.terminals.startChildProcess({
       command: 'npx',
-      args: ['nuxi', 'analyze', '--no-serve', '--name', name],
+      args: [
+        'nuxi',
+        'analyze',
+        '--no-serve',
+        '--name',
+        name,
+      ],
       cwd: nuxt.options.rootDir,
     }, {
-      id: processId,
-      name: 'Analyze Build',
+      id: sessionId,
+      title: 'Analyze Build',
       icon: 'logos-nuxt-icon',
-    }, nuxt)
+    })
 
     refresh('getAnalyzeBuildInfo')
 
     initalized = undefined
-    promise = result.getProcess()
-      .then(() => {
+    promise = Promise.resolve(session.getResult())
+      .then((result) => {
+        if (result.exitCode && result.exitCode !== 0) {
+          ctx.notify({
+            message: `Build analysis "${name}" failed`,
+            level: 'error',
+            description: `Process exited with code ${result.exitCode}. Check the Analyze Build terminal for details.`,
+            category: 'build',
+            notify: true,
+          })
+        }
+        else {
+          ctx.notify({
+            message: `Build analysis "${name}" complete`,
+            level: 'success',
+            category: 'build',
+            notify: true,
+          })
+        }
         refresh('getAnalyzeBuildInfo')
         return readBuildInfo()
+      })
+      .catch((error) => {
+        ctx.notify({
+          message: `Build analysis "${name}" failed`,
+          level: 'error',
+          description: error instanceof Error
+            ? error.message
+            : String(error),
+          category: 'build',
+          notify: true,
+        })
       })
       .finally(() => {
         promise = undefined
         initalized = undefined
+        activeSessionId = undefined
         refresh('getAnalyzeBuildInfo')
       })
 
-    return processId
+    return sessionId
   }
 
   async function readBuildInfo() {
@@ -85,20 +138,24 @@ export function setupAnalyzeBuildRPC({ nuxt, refresh, ensureDevAuthToken }: Nuxt
     return builds.sort((a, b) => b.endTime - a.endTime)
   }
 
+  async function git(...args: string[]): Promise<string> {
+    const { stdout } = await execFileAsync('git', args, { cwd: nuxt.options.rootDir })
+    return stdout.trim()
+  }
+
   async function generateAnalyzeBuildName() {
     try {
-      const git = Git(nuxt.options.rootDir)
-      const branch = await git.branch()
-      const branchName = branch.current || 'head'
-      const sha = await git.revparse(['--short', 'HEAD'])
-      const isWorkingTreeClean = (await git.status()).isClean()
-      if (isWorkingTreeClean)
+      const branchName = await git('rev-parse', '--abbrev-ref', 'HEAD') || 'head'
+      const sha = await git('rev-parse', '--short', 'HEAD')
+      const status = await git('status', '--porcelain')
+      const isClean = status === ''
+      if (isClean)
         return `${branchName}#${sha}`
       return `${branchName}#${sha}-dirty`
     }
     catch {
       // if the git is not available, fallback to iso string
-      return new Date().toISOString().replace(/:/g, '-')
+      return new Date().toISOString().replace(COLON_RE, '-')
     }
   }
 
@@ -109,12 +166,11 @@ export function setupAnalyzeBuildRPC({ nuxt, refresh, ensureDevAuthToken }: Nuxt
       await initalized
       return {
         isBuilding: !!promise,
+        activeSessionId,
         builds,
       }
     },
-    async clearAnalyzeBuilds(token: string, names?: string[]) {
-      await ensureDevAuthToken(token)
-
+    async clearAnalyzeBuilds(names?: string[]) {
       if (!names) {
         await fsp.rm(devtoolsAnalyzeDir, { recursive: true, force: true })
       }
@@ -126,8 +182,7 @@ export function setupAnalyzeBuildRPC({ nuxt, refresh, ensureDevAuthToken }: Nuxt
       refresh('getAnalyzeBuildInfo')
     },
     generateAnalyzeBuildName,
-    async startAnalyzeBuild(token: string, ...args) {
-      await ensureDevAuthToken(token)
+    async startAnalyzeBuild(...args) {
       return startAnalyzeBuild(...args)
     },
   } satisfies Partial<ServerFunctions>

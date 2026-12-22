@@ -76,7 +76,9 @@ useEventListener('keydown', (e) => {
     case 'ArrowDown':
     case 'ArrowUp':
       e.preventDefault()
-      moveSelected(e.key === 'ArrowDown' ? 1 : -1)
+      moveSelected(e.key === 'ArrowDown'
+        ? 1
+        : -1)
       break
 
     case 'Enter': {
@@ -102,7 +104,7 @@ useEventListener('keydown', (e) => {
   }
 })
 
-function onKeyDown(e: KeyboardEvent) {
+function handleKeyDown(e: KeyboardEvent) {
   if (e.key === 'Backspace' && !search.value && overrideItems.value) {
     e.preventDefault()
     overrideItems.value = undefined
@@ -120,7 +122,7 @@ function onKeyDown(e: KeyboardEvent) {
           placeholder="Type to search..."
           class="rounded-none py3 px2! ring-0!"
           n="green borderless"
-          @keydown="onKeyDown"
+          @keydown="handleKeyDown"
         />
       </header>
       <div flex-auto of-auto p2 flex="~ col">

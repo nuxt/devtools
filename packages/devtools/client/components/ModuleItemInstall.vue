@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ModuleActionType, ModuleStaticInfo } from '../../src/types'
 import { computed } from 'vue'
-import { ensureDevAuthToken } from '~/composables/dev-auth'
 import { ModuleDialog } from '~/composables/dialog'
 import { rpc } from '~/composables/rpc'
 import { useInstalledModules } from '~/composables/state-modules'
@@ -20,8 +19,10 @@ const isInstalled = computed(() => installedInfo.value && installedInfo.value.is
 const isUninstallable = computed(() => installedInfo.value && installedInfo.value.isPackageModule && installedInfo.value.isUninstallable)
 
 async function useModuleAction(item: ModuleStaticInfo, type: ModuleActionType) {
-  const method = type === 'install' ? rpc.installNuxtModule : rpc.uninstallNuxtModule
-  const result = await method(await ensureDevAuthToken(), item.npm, true)
+  const method = type === 'install'
+    ? rpc.installNuxtModule
+    : rpc.uninstallNuxtModule
+  const result = await method(item.npm, true)
 
   telemetry(`modules:${type}`, {
     moduleName: item.npm,
@@ -41,7 +42,18 @@ async function useModuleAction(item: ModuleStaticInfo, type: ModuleActionType) {
 
   emit('start')
 
-  await method(await ensureDevAuthToken(), item.npm, false)
+  try {
+    // Thread the dry-run's unique session id into the execution call so the
+    // server registers the very session we're tracking. The execution RPC
+    // awaits the process, so clearing the pending entry here (no `onTerminalExit`
+    // needed) settles the UI whether it succeeds or throws.
+    await method(item.npm, false, result.processId)
+  }
+  finally {
+    const index = processInstallingModules.value.findIndex(i => i.processId === result.processId)
+    if (index !== -1)
+      processInstallingModules.value.splice(index, 1)
+  }
 }
 
 const anyObj = {} as any

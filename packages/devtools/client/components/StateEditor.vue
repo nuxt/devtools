@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { watchPausable } from '@vueuse/core'
-import { useVModel } from '@vueuse/core'
+import { useVModel, watchDebounced } from '@vueuse/core'
 import JsonEditorVue from 'json-editor-vue'
-import { nextTick, onMounted, shallowRef, watch } from 'vue'
+import { structuredClone } from 'structured-clone-es'
+import { computed, onMounted, shallowRef } from 'vue'
 import { getColorMode } from '~/composables/client'
+import { formatBytes, measureSize } from '~/composables/payload-analysis'
 
 const props = defineProps<{
   name?: string
@@ -22,16 +23,45 @@ const colorMode = getColorMode()
 const proxy = shallowRef()
 const error = shallowRef()
 
+// A named editor is collapsible; only the visible ones need a fresh snapshot.
+const isVisible = computed(() => !props.name || !!isOpen.value)
+
+// Calculate size of the state for display
+const stateSize = computed(() => props.state === undefined
+  ? 0
+  : measureSize(props.state))
+
+const isLargeItem = computed(() => stateSize.value > 10 * 1024) // > 10KB
+
 function isPrimitive(value: any): boolean {
-  return ['number', 'bigint', 'string', 'boolean'].includes(typeof value)
+  return [
+    'number',
+    'bigint',
+    'string',
+    'boolean',
+  ].includes(typeof value)
 }
 
+// Produce a plain, non-reactive snapshot of the state for the JSON editor.
+//
+// This must NEVER mutate `props.state`: it is the live reactive Nuxt payload /
+// app config / `useState` data. The previous implementation deep-synced the
+// state back into itself under a `{ deep: true }` watcher, so any array or
+// nested object endlessly re-triggered the watcher and froze the whole page
+// (nuxt/devtools#972). Re-cloning into a detached `proxy` avoids that entirely.
+//
+// `structured-clone-es` is used instead of `JSON.parse(JSON.stringify())`: it
+// detaches from Vue reactivity, tolerates circular references (rather than
+// throwing), and preserves richer types (Map/Set/Date/…). `lossy: true` drops
+// functions/symbols instead of throwing on them.
 function clone() {
   error.value = undefined
+  if (!isVisible.value)
+    return
   try {
     proxy.value = isPrimitive(props.state)
       ? props.state
-      : JSON.parse(JSON.stringify(props.state || {}))
+      : structuredClone(props.state ?? {}, { lossy: true })
   }
   catch (e) {
     console.error(e)
@@ -39,39 +69,20 @@ function clone() {
   }
 }
 
-let watcher: ReturnType<typeof watchPausable> | undefined
+onMounted(clone)
 
-onMounted(() => {
+// `revision` is bumped by DevTools whenever host reactivity updates, so it is a
+// sufficient change signal — we don't need (and must not use) a deep watcher on
+// the potentially huge state object. Debounced to avoid thrashing on rapid
+// updates.
+watchDebounced(
+  () => [props.revision, props.state, isVisible.value],
+  clone,
+  { debounce: 100, maxWait: 500 },
+)
+
+function refresh() {
   clone()
-
-  watch(
-    () => [props.revision, props.state],
-    ([_, state]) => {
-      if (!isPrimitive(state))
-        deepSync(state, props.state)
-      else
-        proxy.value = props.state
-    },
-    { deep: true },
-  )
-})
-
-function deepSync(from: any, to: any) {
-  for (const key in from) {
-    if (Array.isArray(from[key]))
-      to[key] = from[key].slice()
-    else if (typeof from[key] === 'object' && from[key] !== null)
-      deepSync(from[key], to[key])
-    else
-      to[key] = from[key]
-  }
-}
-
-async function refresh() {
-  watcher?.pause()
-  clone()
-  await nextTick()
-  watcher?.resume()
 }
 </script>
 
@@ -92,6 +103,14 @@ async function refresh() {
           :class="isOpen ? 'bg-[#8881] rounded-t' : 'rounded hover:bg-active'"
         >{{ name }}</code>
       </button>
+      <span
+        v-if="name && stateSize > 0"
+        class="state-size-badge"
+        :class="{ 'state-size-large': isLargeItem }"
+        :title="`Size: ${formatBytes(stateSize)}`"
+      >
+        {{ formatBytes(stateSize) }}
+      </span>
       <slot name="actions" v-bind="{ isOpen, name, state }" />
       <template v-if="isOpen">
         <NButton v-tooltip.bottom="'Refresh View'" title="Refresh View" icon="carbon-renew" :border="false" @click="refresh" />
@@ -124,3 +143,19 @@ async function refresh() {
     </template>
   </div>
 </template>
+
+<style scoped>
+.state-size-badge {
+  font-size: 0.75rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.25rem;
+  background-color: rgba(59, 130, 246, 0.1);
+  color: rgb(59, 130, 246);
+  font-family: monospace;
+  font-weight: 500;
+}
+.state-size-large {
+  background-color: rgba(251, 191, 36, 0.1);
+  color: rgb(251, 191, 36);
+}
+</style>

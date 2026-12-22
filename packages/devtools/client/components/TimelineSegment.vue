@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { UseTimeAgoOptions } from '@vueuse/core'
 import type { TimelineEvent, TimelineEventNormalized, TimelineEventsSegment } from '../../types'
-import { useTimeAgo } from '@vueuse/core'
+import { useIntervalFn, useTimeAgo } from '@vueuse/core'
 
 const props = defineProps<{
   segment: TimelineEventsSegment
@@ -12,7 +12,7 @@ const emit = defineEmits<{
 }>()
 
 const timeAgo = useTimeAgo(() => props.segment.start, {
-  updateInterval: 1000,
+  scheduler: cb => useIntervalFn(cb, 1000),
   showSecond: true,
   controls: false,
   messages: ({
@@ -20,7 +20,9 @@ const timeAgo = useTimeAgo(() => props.segment.start, {
     past: s => s,
     future: s => s,
     invalid: '-',
-    second: s => s ? `${s}s` : '',
+    second: s => s
+      ? `${s}s`
+      : '',
     minute: m => `${m}m`,
     hour: h => `${h}h`,
     week: w => `${w}w`,

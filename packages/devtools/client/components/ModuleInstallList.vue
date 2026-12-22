@@ -2,7 +2,6 @@
 import type { ModuleStaticInfo } from '../../src/types'
 import Fuse from 'fuse.js'
 import { computed, ref } from 'vue'
-// @ts-expect-error missing types
 import { RecycleScroller } from 'vue-virtual-scroller'
 import { useInstalledModules, useModulesList } from '~/composables/state-modules'
 
@@ -13,7 +12,12 @@ const emit = defineEmits(['close'])
 const collection = useModulesList()
 const installedModules = useInstalledModules()
 
-const sortingOptions = ['downloads', 'stars', 'updated', 'created'] as const
+const sortingOptions = [
+  'downloads',
+  'stars',
+  'updated',
+  'created',
+] as const
 const ascendingOrder = ref(false)
 const selectedSortingOption = ref<typeof sortingOptions[number]>(sortingOptions[0])
 const excludeInstalled = ref(true)
@@ -26,7 +30,9 @@ const sortingFactors: Record<typeof sortingOptions[number], SortingFunction<Modu
 }
 
 const sortedItems = computed(() => collection.value
-  ?.toSorted((a, b) => sortingFactors[selectedSortingOption.value](a, b) * (ascendingOrder.value ? 1 : -1)))
+  ?.toSorted((a, b) => sortingFactors[selectedSortingOption.value](a, b) * (ascendingOrder.value
+    ? 1
+    : -1)))
 
 const search = ref('')
 const fuse = computed(() => new Fuse(collection.value || [], {
@@ -39,8 +45,11 @@ const fuse = computed(() => new Fuse(collection.value || [], {
   sortFn: (a, b) => {
     const itemA = collection.value?.[a.idx]
     const itemB = collection.value?.[b.idx]
-    if (itemA && itemB)
-      return sortingFactors[selectedSortingOption.value](itemA, itemB) * (ascendingOrder.value ? 1 : -1)
+    if (itemA && itemB) {
+      return sortingFactors[selectedSortingOption.value](itemA, itemB) * (ascendingOrder.value
+        ? 1
+        : -1)
+    }
     return (a.score - b.score)
   },
   threshold: 0.2,
@@ -117,11 +126,11 @@ const items = computed(() => {
       <RecycleScroller
         v-slot="{ item }"
         class="scroller"
-        :items="items"
+        :items="(items || []) as any[]"
         :item-size="200"
         key-field="name"
       >
-        <ModuleItemInstall :item="item" @start="emit('close')" />
+        <ModuleItemInstall :item="(item as ModuleStaticInfo)" @start="emit('close')" />
       </RecycleScroller>
     </div>
   </div>

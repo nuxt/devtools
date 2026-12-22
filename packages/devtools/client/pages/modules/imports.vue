@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Import } from 'unimport'
-import { definePageMeta } from '#imports'
 import Fuse from 'fuse.js'
 import { computed, ref } from 'vue'
+import { definePageMeta } from '#imports'
 import { DETAILS_MAX_ITEMS } from '~/composables/constants'
 import { useAutoImports, useServerConfig } from '~/composables/state'
 import { getModuleNameFromPath, isBuiltInModule, isNodeModulePath } from '~/composables/utils'
@@ -51,11 +51,11 @@ const filtered = computed(() => {
 
   if (filterMode.value === 'using' && importsMetadata.value) {
     result = result
-      .filter(i => (i.as || i.name) in importsMetadata.value!.injectionUsage)
+      .filter(i => (i.as || i.name) in importsMetadata.value!.injectionsUsageMap)
   }
   else if (filterMode.value === 'not-used' && importsMetadata.value) {
     result = result
-      .filter(i => !((i.as || i.name) in importsMetadata.value!.injectionUsage))
+      .filter(i => !((i.as || i.name) in importsMetadata.value!.injectionsUsageMap))
   }
 
   const count = {
@@ -74,7 +74,11 @@ const filtered = computed(() => {
       if (!map.has(i.from))
         map.set(i.from, [])
       map.get(i.from)!.push(i)
-      count[map === user ? 'user' : map === lib ? 'lib' : 'builtin']++
+      count[map === user
+        ? 'user'
+        : map === lib
+          ? 'lib'
+          : 'builtin']++
     })
 
   return {
