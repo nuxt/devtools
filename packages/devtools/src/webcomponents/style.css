@@ -2,6 +2,10 @@
   --un-text-opacity: 100%;
 }
 
+:host {
+  font-size: 16px;
+}
+
 @property --nuxt-devtools-inspect-border-angle {
   syntax: '<angle>';
   inherits: false;
