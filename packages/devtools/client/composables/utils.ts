@@ -98,7 +98,11 @@ export function useAsyncState<T>(key: string, fn: () => Promise<T>, options?: As
     // Custom getCachedData serves two purposes:
     // 1. Returns previously fetched data from payload.data on remount, so pages render instantly
     // 2. Prevents Nuxt's purgeCachedData from clearing data when the last consumer unmounts
-    getCachedData: key => nuxt.payload.data[key] as T,
+    // Refreshes must fetch fresh data instead of reusing the payload cache.
+    getCachedData: (key, _nuxtApp, { cause }) => {
+      if (cause === 'initial')
+        return nuxt.payload.data[key] as T
+    },
   })
   return data as Ref<T | null>
 }
