@@ -1,24 +1,48 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { definePageMeta } from '#imports'
 import { useClient } from '~/composables/client'
+import { useServerTelemetryEnabled } from '~/composables/state'
 import { isFirstVisit } from '~/composables/storage'
 import { useDevToolsOptions } from '~/composables/storage-options'
 import { telemetryEnabled } from '~/composables/telemetry'
+import { resolveWelcomeTelemetry } from '~/composables/telemetry-options'
 
 definePageMeta({
   layout: 'none',
 })
 
 const client = useClient()
-const telemetryModel = ref(true)
+const serverTelemetryEnabled = useServerTelemetryEnabled()
+const userToggledTelemetry = ref(false)
+const telemetryModel = ref(resolveWelcomeTelemetry({
+  serverTelemetryEnabled: serverTelemetryEnabled.value,
+  localTelemetryEnabled: telemetryEnabled.value,
+}))
+
+watch(
+  [serverTelemetryEnabled, telemetryEnabled],
+  ([serverEnabled, localEnabled]) => {
+    telemetryModel.value = resolveWelcomeTelemetry({
+      serverTelemetryEnabled: serverEnabled,
+      localTelemetryEnabled: localEnabled,
+      hasUserToggled: userToggledTelemetry.value,
+      currentValue: telemetryModel.value,
+    })
+  },
+)
 
 const {
   showPanel,
 } = useDevToolsOptions('ui')
 
+function onTelemetryToggle() {
+  userToggledTelemetry.value = true
+}
+
 function visit() {
-  telemetryEnabled.value = telemetryModel.value
+  if (serverTelemetryEnabled.value !== null || userToggledTelemetry.value || typeof telemetryEnabled.value === 'boolean')
+    telemetryEnabled.value = telemetryModel.value
   isFirstVisit.value = false
 }
 
@@ -54,7 +78,12 @@ function hideFloatingPanel() {
     </div>
     <div p4>
       <div flex="~ col gap-2" mxa>
-        <NCheckbox v-model="telemetryModel" n="green6">
+        <NCheckbox
+          v-model="telemetryModel"
+          :disabled="serverTelemetryEnabled === false"
+          n="green6"
+          @update:model-value="onTelemetryToggle"
+        >
           <span op50>Send anonymous statistics, help us improving DevTools</span>
           <NLink href="https://github.com/nuxt/devtools#anonymous-usage-analytics" target="_blank" ml1 op35 v-text="'Learn more'" />
         </NCheckbox>

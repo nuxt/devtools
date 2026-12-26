@@ -53,6 +53,10 @@ export function useModuleOptions() {
   return useAsyncState('getModuleOptions', () => rpc.getModuleOptions())
 }
 
+export function useServerTelemetryEnabled() {
+  return useAsyncState('getServerTelemetryEnabled', () => rpc.getServerTelemetryEnabled())
+}
+
 export function useServerApp() {
   return useAsyncState('getServerApp', () => rpc.getServerApp())
 }

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { watchEffect } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { definePageMeta } from '#imports'
 import { useClient } from '~/composables/client'
 import { ensureDevAuthToken, isDevAuthed } from '~/composables/dev-auth'
 import { rpc } from '~/composables/rpc'
+import { useServerTelemetryEnabled } from '~/composables/state'
 import { getCategorizedTabs, useAllTabs } from '~/composables/state-tabs'
 import { telemetryEnabled } from '~/composables/telemetry'
 import { useDevToolsOptions } from '../composables/storage-options'
@@ -30,6 +31,13 @@ const {
 } = useDevToolsOptions('behavior')
 
 const client = useClient()
+const serverTelemetryEnabled = useServerTelemetryEnabled()
+const settingsTelemetryModel = computed({
+  get: () => serverTelemetryEnabled.value === false ? false : telemetryEnabled.value,
+  set: (value) => {
+    telemetryEnabled.value = value
+  },
+})
 
 const editorOptions = [
   ['Auto', undefined],
@@ -280,7 +288,7 @@ watchEffect(() => {
           Feedback
         </h3>
         <NCard p4 flex="~ col gap-2">
-          <NCheckbox v-model="telemetryEnabled" n-primary>
+          <NCheckbox v-model="settingsTelemetryModel" :disabled="serverTelemetryEnabled === false" n-primary>
             <span>Send anonymous statistics, help us improving DevTools</span>
             <NLink href="https://github.com/nuxt/devtools#anonymous-usage-analytics" target="_blank" ml1 op50 v-text="'Learn more'" />
           </NCheckbox>
