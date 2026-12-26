@@ -3,6 +3,7 @@ import { useNuxtApp, useRouter } from '#imports'
 import { useClient } from '../composables/client'
 import { devAuthToken, isDevAuthed } from '../composables/dev-auth'
 import { clientFunctions, rpc } from '../composables/rpc'
+import { useServerTelemetryEnabled } from '../composables/state'
 import { processAnalyzeBuildInfo, processInstallingModules } from '../composables/state-subprocess'
 import { useDevToolsOptions } from '../composables/storage-options'
 import { telemetry } from '../composables/telemetry'
@@ -50,6 +51,8 @@ export function setupClientRPC() {
         devAuthToken.value ||= 'disabled'
       }
     })
+
+  useServerTelemetryEnabled()
 
   const {
     hiddenTabs,

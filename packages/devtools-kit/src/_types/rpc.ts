@@ -65,6 +65,7 @@ export interface ServerFunctions {
   renameStaticAsset: (token: string, oldPath: string, newPath: string) => Promise<void>
 
   // Actions
+  getServerTelemetryEnabled: () => boolean
   telemetryEvent: (payload: object, immediate?: boolean) => void
   customTabAction: (token: string, name: string, action: number) => Promise<boolean>
   runWizard: <T extends WizardActions>(token: string, name: T, ...args: GetWizardArgs<T>) => Promise<void>
