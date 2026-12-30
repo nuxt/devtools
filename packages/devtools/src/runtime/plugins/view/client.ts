@@ -16,6 +16,7 @@ import { computed, effect, isRef, markRaw, nextTick, reactive, ref, shallowReact
 import { useAppConfig } from '#imports'
 
 import { initTimelineMetrics } from '../../function-metrics-helpers'
+import { registerInspectorOpenHandler } from '../../shared/inspector'
 import { isDevtoolsShortcut } from '../../shared/shortcut'
 
 // Host controls must update the visible Devframe viewer context, rather than
@@ -117,6 +118,7 @@ export async function setupDevToolsClient({
   })
 
   window.__NUXT_DEVTOOLS_HOST__ = client
+  registerInspectorOpenHandler(client.hooks, () => getDevframeContext()?.rpc)
 
   function getInspectorInstance(): NuxtDevtoolsHostClient['inspector'] {
     if (inspector)
