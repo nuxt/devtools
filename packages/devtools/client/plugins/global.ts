@@ -2,7 +2,6 @@ import type { NuxtDevtoolsHostClient } from '@nuxt/devtools-kit/types'
 import { triggerRef } from 'vue'
 import { defineNuxtPlugin, useRouter } from '#imports'
 import { useClient } from '../composables/client'
-import { rpc } from '../composables/rpc'
 
 export default defineNuxtPlugin(() => {
   const client = useClient()
@@ -13,10 +12,6 @@ export default defineNuxtPlugin(() => {
     client.value.revision.value += 1
   }
 
-  function onInspectorClick(path: string) {
-    rpc.openInEditor(path)
-  }
-
   function setupClient(_client: NuxtDevtoolsHostClient) {
     if (client.value === _client)
       return
@@ -24,7 +19,6 @@ export default defineNuxtPlugin(() => {
     client.value = _client
 
     _client.hooks.hook('host:update:reactivity', onUpdateReactivity)
-    _client.hooks.hook('host:inspector:click', onInspectorClick)
     _client.hooks.hook('host:action:reload', () => location.reload())
     _client.hooks.hook('host:action:navigate', (path: string) => router.push(path))
 
