@@ -27,6 +27,7 @@ describe('defaultOptions.disableAuthorization', () => {
       vi.resetModules()
       const { defaultOptions } = await import('../src/constant')
       expect(defaultOptions.disableAuthorization).toBe(false)
+      expect(defaultOptions.mcp).toBe(false)
     }
     finally {
       for (const key of keys) {

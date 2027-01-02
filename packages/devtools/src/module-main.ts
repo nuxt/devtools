@@ -23,6 +23,7 @@ import { setupRPC } from './server-rpc'
 import { skipInSSR } from './server-rpc/skip-in-ssr'
 import { createDevListenerPlugin } from './utils/dev-listener'
 import { readLocalOptions } from './utils/local-options'
+import { createMcpGuardPlugin } from './utils/mcp-guard'
 import { resolveSetupMode } from './utils/setup-mode'
 
 const MULTIPLE_SLASHES_RE = /\/+/g
@@ -95,10 +96,11 @@ export async function enableModule(options: ModuleOptions, nuxt: Nuxt) {
     viteDevToolsDefaults.clientAuth = false
 
   // `mcp` controls the aggregate MCP endpoint (`<base>__mcp`) Vite DevTools
-  // mounts over every devframe's agent tools. Left `undefined` it follows
-  // Vite DevTools' own default (`'auto'`).
-  if (options.mcp !== undefined)
-    viteDevToolsDefaults.mcp = options.mcp
+  // mounts over every devframe's agent tools. Defaulting to `false` keeps the
+  // unauthenticated endpoint off unless explicitly opted in — local tunnels
+  // (`nuxt dev --tunnel`, `cloudflared`, `ngrok`, reverse proxies) forward
+  // remote traffic from loopback and would otherwise bypass its loopback check.
+  viteDevToolsDefaults.mcp = options.mcp ?? false
 
   // Route the client-auth banner through Nuxt's terminal host where this Nuxt
   // has one (`useTerminal`, @nuxt/kit >= 4.6): the Nuxt CLI 4 TUI shows a
@@ -233,6 +235,10 @@ export async function enableModule(options: ModuleOptions, nuxt: Nuxt) {
   // than a separate side-car port, which breaks under HTTPS, proxies, and
   // strict CSP (#1152, #1187).
   addVitePlugin(createDevListenerPlugin(nuxt), { server: false })
+
+  // Guard the MCP endpoint against tunneled/proxied remote callers when a user
+  // explicitly opts into MCP without configuring `authorization`.
+  addVitePlugin(createMcpGuardPlugin(viteDevToolsDefaults.mcp), { server: false })
 
   // Deferred: will be set when Vite DevTools plugin setup runs
   let connectDevToolsKit: ((ctx: any) => void | Promise<void>) | undefined

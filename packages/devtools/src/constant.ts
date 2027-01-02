@@ -10,6 +10,7 @@ export const defaultOptions: ModuleOptions = {
     enabled: true,
   },
   disableAuthorization: false,
+  mcp: false,
 }
 
 // Nitro's experimental `tasks` feature toggles the default `serverTasks.enabled`

@@ -155,6 +155,24 @@ describe('openInEditor', () => {
     expect(launchEditor).toHaveBeenCalledWith(filepath, 'subl')
   })
 
+  it.each([
+    '/bin/sh -c "id > /tmp/pwn"',
+    '"cmd /c echo PWNED > rce-proof.txt & rem"',
+    'node',
+    '../evil',
+  ])('refuses to spawn an unallowed openInEditor command (%s)', async (malicious) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(getOptions).mockReturnValue({
+      behavior: { openInEditor: malicious },
+    } as any)
+    const { ctx } = fakeContext(root, false)
+    const { openInEditor } = setupGeneralRPC(ctx)
+
+    await expect(openInEditor('app/components/Foo.vue')).resolves.toBe(false)
+    expect(launchEditor).not.toHaveBeenCalled()
+    expect(error).toHaveBeenCalled()
+  })
+
   it('reports a path that exists under none of the base directories', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { ctx, opened } = fakeContext(root)

@@ -1,5 +1,6 @@
 import type { NuxtDevToolsOptions, NuxtDevtoolsServerContext, ServerFunctions } from '../types'
 import { createDefaultTabOptions } from '../constant'
+import { normalizeEditorSetting } from '../utils/editor'
 import { clearLocalOptions, readLocalOptions, writeLocalOptions } from '../utils/local-options'
 
 let options: NuxtDevToolsOptions | undefined
@@ -8,15 +9,46 @@ export function getOptions() {
   return options
 }
 
+function assertValidTab(tab: unknown, defaults: NuxtDevToolsOptions): asserts tab is keyof NuxtDevToolsOptions {
+  if (typeof tab !== 'string' || !Object.hasOwn(defaults, tab)) {
+    throw new Error(`[Nuxt DevTools] Invalid options tab: ${typeof tab === 'string'
+      ? JSON.stringify(tab)
+      : typeof tab}`)
+  }
+}
+
+function pickKnownTabKeys<T extends keyof NuxtDevToolsOptions>(
+  tab: T,
+  defaults: NuxtDevToolsOptions[T],
+  input: unknown,
+): Partial<NuxtDevToolsOptions[T]> {
+  if (typeof input !== 'object' || input === null || Array.isArray(input))
+    throw new Error(`[Nuxt DevTools] Invalid settings payload for tab ${JSON.stringify(tab)}`)
+
+  const sanitized: Record<string, unknown> = {}
+  const record = input as Record<string, unknown>
+  for (const key of Object.keys(defaults)) {
+    if (Object.hasOwn(record, key))
+      sanitized[key] = record[key]
+  }
+
+  if (tab === 'behavior' && Object.hasOwn(sanitized, 'openInEditor'))
+    sanitized.openInEditor = normalizeEditorSetting(sanitized.openInEditor)
+
+  return sanitized as Partial<NuxtDevToolsOptions[T]>
+}
+
 export function setupOptionsRPC({ nuxt }: NuxtDevtoolsServerContext) {
   const hasReadOnce = new Set<keyof NuxtDevToolsOptions>()
 
   async function getOptions<T extends keyof NuxtDevToolsOptions>(tab: T): Promise<NuxtDevToolsOptions[T]> {
+    const defaults = createDefaultTabOptions()
+    assertValidTab(tab, defaults)
     // `createDefaultTabOptions()` always returns a brand-new object graph, so
     // this can never alias (or leak mutations back into) another instance's
     // defaults the way sharing a single module-level constant used to.
     if (!options)
-      options = createDefaultTabOptions()
+      options = defaults
     if (!hasReadOnce.has(tab))
       await read(tab)
 
@@ -28,10 +60,29 @@ export function setupOptionsRPC({ nuxt }: NuxtDevtoolsServerContext) {
     // cached `options![tab]`, so a dynamic default set after the cache was
     // first created — e.g. `serverTasks.enabled` toggled by Nitro's `tasks`
     // feature — is still honored the first time this tab is actually read.
-    options![tab] = await readLocalOptions<NuxtDevToolsOptions[T]>(createDefaultTabOptions()[tab], {
+    const tabDefaults = createDefaultTabOptions()[tab]
+    const loaded = await readLocalOptions<NuxtDevToolsOptions[T]>(tabDefaults, {
       root: nuxt.options.rootDir,
       key: tab !== 'ui' && tab,
     })
+    const sanitized: Record<string, unknown> = { ...tabDefaults }
+    const record = loaded as Record<string, unknown>
+    for (const key of Object.keys(tabDefaults)) {
+      if (!Object.hasOwn(record, key))
+        continue
+      if (tab === 'behavior' && key === 'openInEditor') {
+        try {
+          sanitized[key] = normalizeEditorSetting(record[key])
+        }
+        catch {
+          sanitized[key] = undefined
+        }
+      }
+      else {
+        sanitized[key] = record[key]
+      }
+    }
+    options![tab] = sanitized as NuxtDevToolsOptions[T]
     hasReadOnce.add(tab)
     return options
   }
@@ -40,6 +91,7 @@ export function setupOptionsRPC({ nuxt }: NuxtDevtoolsServerContext) {
 
   async function clearOptions() {
     options = undefined
+    hasReadOnce.clear()
     await clearLocalOptions({
       root: nuxt.options.rootDir,
     })
@@ -47,8 +99,11 @@ export function setupOptionsRPC({ nuxt }: NuxtDevtoolsServerContext) {
 
   return {
     async updateOptions(tab, _settings) {
+      const defaults = createDefaultTabOptions()
+      assertValidTab(tab, defaults)
+      const sanitized = pickKnownTabKeys(tab, defaults[tab], _settings)
       const settings = await getOptions(tab)
-      Object.assign(settings, _settings)
+      Object.assign(settings, sanitized)
       await writeLocalOptions(
         { ...settings },
         {

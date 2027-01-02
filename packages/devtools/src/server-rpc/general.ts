@@ -9,6 +9,7 @@ import destr from 'destr'
 import { dirname, join, resolve } from 'pathe'
 import { snakeCase } from 'scule'
 import { setupHooksDebug } from '../runtime/shared/hooks'
+import { resolveAllowedEditor } from '../utils/editor'
 import { toJsLiteral } from '../utils/serialize-js-literal'
 import { getOptions } from './options'
 
@@ -222,11 +223,7 @@ export function setupGeneralRPC({
           if (result)
             return true
         }
-        let editor = getOptions()?.behavior.openInEditor ?? undefined
-        if (editor === 'auto')
-          editor = undefined
-        else if (editor === 'sublime')
-          editor = 'subl'
+        const editor = resolveAllowedEditor(getOptions()?.behavior.openInEditor)
         await import('devframe/utils/launch-editor').then(r => r.launchEditor(path + suffix, editor))
         return true
       }

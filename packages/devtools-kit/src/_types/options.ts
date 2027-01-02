@@ -82,16 +82,23 @@ export interface ModuleOptions {
    * lets AI agents call the DevTools' agent tools over the Model Context
    * Protocol.
    *
+   * Disabled by default (`false`) because the unauthenticated endpoint relies
+   * on loopback checks that local tunnels (such as `nuxt dev --tunnel`,
+   * `cloudflared`, or `ngrok`) and reverse proxies can bypass.
+   *
+   * - `false`: never mount it (default).
    * - `'auto'`: mount the endpoint once any DevTools integration exposes an
    *   agent tool.
    * - `true`: always mount it.
-   * - `false`: never mount it.
+   * - `DevToolsMcpOptions`: always mount it with custom options such as
+   *   `authorization` (recommended whenever the dev server is reachable over a
+   *   tunnel or proxy).
    *
    * Same as setting `vite.devtools.mcp`, which takes precedence.
    *
-   * @default 'auto'
+   * @default false
    */
-  mcp?: boolean | 'auto'
+  mcp?: boolean | 'auto' | DevToolsMcpOptions
 
   /**
    * Experimental features
@@ -150,6 +157,27 @@ export interface ModuleOptions {
    * By default it will respect global Nuxt telemetry settings.
    */
   telemetry?: boolean
+}
+
+export interface DevToolsMcpOptions {
+  /**
+   * Route segment the MCP endpoint binds to, relative to the DevTools base.
+   *
+   * @default '__mcp'
+   */
+  path?: string
+
+  /**
+   * Optional identity check layered on top of the origin gate (a Bearer token
+   * string, a custom predicate, or `false` for loopback-only checks).
+   */
+  authorization?: string | ((request: Request) => boolean | Promise<boolean>) | false
+
+  /**
+   * Extra `Origin` header values to accept beyond loopback, or `false` to
+   * disable origin checking.
+   */
+  allowedOrigins?: readonly string[] | false
 }
 
 export interface CodeServerIntegrationOptions {
